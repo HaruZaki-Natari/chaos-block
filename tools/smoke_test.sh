@@ -5,6 +5,11 @@ PKG=com.haru.chaosblock
 mkdir -p smoke
 adb install chaos-block.apk || exit 1
 adb logcat -c
+AAPT="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt"
+"$AAPT" dump badging chaos-block.apk | head -20
+unzip -l chaos-block.apk
+adb shell pm list packages | grep -i haru
+adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG"
 adb shell am start -W -n "$PKG/.MainActivity" || exit 1
 sleep 25
 adb exec-out screencap -p > smoke/screen.png

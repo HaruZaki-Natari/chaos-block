@@ -6,6 +6,7 @@ mod game;
 mod model;
 mod render;
 mod screens;
+mod tutorial;
 mod ui;
 mod world;
 

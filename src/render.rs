@@ -22,10 +22,10 @@ impl View {
     pub fn line(&self, a: Vec2, b: Vec2, t: f32, c: Color) { let (a, b) = (self.pt(a), self.pt(b)); draw_line(a.x, a.y, b.x, b.y, t * self.zoom, c); }
 }
 
-pub struct Pose { pub facing: f32, pub walk: f32, pub swing: f32, pub weapon: usize, pub crouch: bool, pub flash: bool, pub time: f32, pub pack: f32, pub dirt: f32 }
+pub struct Pose { pub facing: f32, pub walk: f32, pub swing: f32, pub weapon: usize, pub crouch: bool, pub flash: bool, pub time: f32, pub pack: f32, pub dirt: f32, pub reload: bool }
 
 impl Default for Pose {
-    fn default() -> Self { Pose { facing: 1.57, walk: 0.0, swing: 0.0, weapon: 0, crouch: false, flash: false, time: 0.0, pack: 0.0, dirt: 0.0 } }
+    fn default() -> Self { Pose { facing: 1.57, walk: 0.0, swing: 0.0, weapon: 0, crouch: false, flash: false, time: 0.0, pack: 0.0, dirt: 0.0, reload: false } }
 }
 
 /// Draws one character. `o` is the feet position and `u` the size of one art pixel.
@@ -70,6 +70,8 @@ pub fn character(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     let kind = look.opt[S_TOP];
     add(-tw / 2.0, torso_y, tw, 8.0 - crouch * 0.5, top);
     add(-tw / 2.0, torso_y, tw, 1.0, shade(top, 1.35));
+    // Rim light on the top edge for readability against dark ground.
+    if !pose.flash { add(-tw / 2.0, torso_y, tw, 0.8, shade(top, 1.55)); }
     match kind {
         1 => { add(-tw / 2.0, torso_y, 1.5, 3.0, skin); add(tw / 2.0 - 1.5, torso_y, 1.5, 3.0, skin); }
         2 => { add(-2.5, torso_y, 5.0, 1.5, shade(top, 0.7)); add(-2.5, torso_y + 5.0, 5.0, 2.0, shade(top, 0.8)); }
@@ -163,7 +165,7 @@ pub fn character(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     for k in [-1.0f32, 1.0] {
         let from = shoulder + vec2(k * (tw / 2.0 + 0.5), 0.0) * u;
         let main = k > 0.0;
-        let angle = if armed && (main || w.class != Class::Melee) { pose.facing + swing } else { 1.57 - k * 0.15 + step * k * 0.5 };
+        let angle = if armed && (main || w.class != Class::Melee) { pose.facing + swing - if pose.reload && main { 0.55 } else { 0.0 } } else { 1.57 - k * 0.15 + step * k * 0.5 };
         let len = if main { 6.0 - recoil } else { 5.0 };
         let dir = vec2(angle.cos(), angle.sin());
         let hand = from + dir * len * u;
@@ -346,12 +348,16 @@ pub fn world(g: &Game, v: &View) {
             weapon: if player { g.profile.weapons[g.profile.equipped].weapon } else { act.weapon },
             crouch: player && g.sneaking, flash: act.flash > 0.0, time: g.time + act.id as f32,
             pack: if player { g.profile.weight() / g.profile.capacity() } else { 0.0 }, dirt: if player { g.dirt } else { 0.0 },
+            reload: player && g.reload > 0.0,
         };
         let look = if player { &g.profile.look } else { &act.look };
         if player && g.dodge > 0.0 { v.circle(act.pos, 16.0, Color::new(1.0, 1.0, 1.0, 0.25)); }
         if player && g.combo >= 3 { v.circle(act.pos, 20.0, Color::new(1.0, 0.7, 0.2, 0.3)); }
         character(look, &pose, at, v.zoom * 1.15);
         if act.job_target { label(v.pt(act.pos - vec2(0.0, 28.0)), "!", 16.0 * v.zoom, hex(0xff5050)); }
+        // Street-gang badges float over the player when a gang turns on them.
+        if player && g.profile.rep[0] <= -8 { label(v.pt(act.pos - vec2(0.0, 48.0)), "!", 20.0 * v.zoom, hex(0xff6a5a)); }
+        if player && g.profile.rep[1] <= -8 { label(v.pt(act.pos - vec2(0.0, 48.0)), "+", 20.0 * v.zoom, hex(0x6aa8ff)); }
         if !player && act.hp < act.max_hp { v.rect(act.pos.x - 12.0, act.pos.y - 24.0, 24.0, 3.0, BLACK); v.rect(act.pos.x - 12.0, act.pos.y - 24.0, 24.0 * (act.hp / act.max_hp).max(0.0), 3.0, hex(0xe04040)); }
     }
     for b in &g.bombs { v.circle(b.pos, 5.0, hex(0x15121a)); v.circle(b.pos, 3.5, if WEAPONS[b.weapon].effect == crate::data::Effect::Fire { hex(0xff9030) } else { hex(0x6fae6a) }); }
@@ -378,6 +384,10 @@ pub fn world(g: &Game, v: &View) {
             let y = ((hash(i as i32, 9) % 1000) as f32 + g.time * 900.0) % (screen_height() + 40.0) - 20.0;
             draw_line(x, y, x - 4.0, y + 16.0, 1.5, Color::new(0.7, 0.8, 1.0, 0.45));
         }
+    }
+    // Screen flash (flashbang / EMP feedback).
+    if g.flash > 0.01 {
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(1.0, 1.0, 1.0, (g.flash * 0.85).min(0.92)));
     }
 }
 

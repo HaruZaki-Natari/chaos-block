@@ -129,14 +129,14 @@ pub fn weapon_id(name: &str) -> usize {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Item { Scrap, Cloth, Nails, Bottle, Fuel, Medkit, Painkillers, Burger, Protein, EnergyDrink, Book, Valuables, Ammo }
+pub enum Item { Scrap, Cloth, Nails, Bottle, Fuel, Medkit, Painkillers, Burger, Protein, EnergyDrink, Book, Valuables, Ammo, Scope, ExtMag }
 
-pub const ITEMS: [(Item, &str, f32, u32); 13] = [
+pub const ITEMS: [(Item, &str, f32, u32); 15] = [
     (Item::Scrap, "Scrap Metal", 0.5, 4), (Item::Cloth, "Cloth", 0.1, 2), (Item::Nails, "Nails", 0.1, 3),
     (Item::Bottle, "Empty Bottle", 0.3, 1), (Item::Fuel, "Fuel", 1.0, 12), (Item::Medkit, "Medkit", 1.0, 60),
     (Item::Painkillers, "Painkillers", 0.1, 25), (Item::Burger, "Burger", 0.3, 10), (Item::Protein, "Protein Shake", 0.4, 30),
     (Item::EnergyDrink, "Energy Drink", 0.3, 15), (Item::Book, "Book", 0.6, 40), (Item::Valuables, "Valuables", 0.5, 90),
-    (Item::Ammo, "Ammo Pack", 0.6, 35),
+    (Item::Ammo, "Ammo Pack", 0.6, 35), (Item::Scope, "Weapon Scope", 0.2, 120), (Item::ExtMag, "Extended Mag", 0.2, 90),
 ];
 
 pub struct Recipe { pub out: &'static str, pub intelligence: u32, pub needs: &'static [(Item, u16)], pub base: Option<&'static str> }
@@ -165,7 +165,7 @@ impl Shop {
             Shop::Corner => &[Item::Burger, Item::EnergyDrink, Item::Painkillers, Item::Bottle, Item::Book],
             Shop::Hardware => &[Item::Nails, Item::Scrap, Item::Fuel, Item::Cloth],
             Shop::Sports => &[Item::Protein, Item::Medkit, Item::EnergyDrink],
-            Shop::Gun | Shop::Black => &[Item::Ammo, Item::Medkit],
+            Shop::Gun | Shop::Black => &[Item::Ammo, Item::Medkit, Item::Scope, Item::ExtMag],
         }
     }
     pub fn legal(self) -> bool { !matches!(self, Shop::Black | Shop::Gun) }

@@ -40,7 +40,7 @@ jobs:
             git push
           fi
       - name: Build unsigned APK
-        run: docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk cargo quad-apk build --release --nosign
+        run: docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk sh -c "rustc --version && rustup toolchain install 1.86.0 --profile minimal && rustup target add --toolchain 1.86.0 aarch64-linux-android armv7-linux-androideabi && rustup default 1.86.0 && cargo quad-apk build --release --nosign"
       - name: Align and sign
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}

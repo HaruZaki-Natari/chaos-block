@@ -4,9 +4,9 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 
 ![Gameplay](docs/screenshots/play.png)
 
-| Menu | Character creator |
+| Menu (v0.2 build) | Character creator |
 |---|---|
-| ![Menu](docs/screenshots/menu.png) | ![Creator](docs/screenshots/creator.png) |
+| ![Menu v0.2](docs/screenshots/v02.png) | ![Creator](docs/screenshots/creator.png) |
 
 ## Play on Android
 

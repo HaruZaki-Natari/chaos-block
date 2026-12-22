@@ -127,15 +127,15 @@ jobs:
           pip install --quiet pillow
           python3 -c "from PIL import Image; im=Image.open('smoke/screen.png').convert('RGB'); im.thumbnail((640,640)); im.save('smoke/small.jpg', quality=60)"
           echo SCREEN_BEGIN; base64 -w 200 smoke/small.jpg; echo SCREEN_END
-      - name: Commit v0.2 screenshot for the README
+      - name: Commit v0.3 screenshot for the README
         if: github.ref == 'refs/heads/main'
         run: |
-          if [ -s smoke/screen.png ] && [ ! -f docs/screenshots/v02.png ]; then
-            cp smoke/screen.png docs/screenshots/v02.png
+          if [ -s smoke/screen.png ] && [ ! -f docs/screenshots/v03.png ]; then
+            cp smoke/screen.png docs/screenshots/v03.png
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs/screenshots/v02.png
-            git commit -m "Add v0.2 smoke screenshot [skip ci]"
+            git add docs/screenshots/v03.png
+            git commit -m "Add v0.3 smoke screenshot [skip ci]"
             git push
           fi
       - uses: actions/upload-artifact@v4

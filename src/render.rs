@@ -34,134 +34,26 @@ pub fn character(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     let skin = hex(SKINS[look.col[S_SKIN] as usize]);
     let dark = hex(0x15121a);
     let broad = look.opt[S_BUILD] as f32 - 1.0;
-    let (fx, fy) = (pose.facing.cos(), pose.facing.sin());
-    let back = fy < -0.6;
-    let side: f32 = if fx.abs() > fy.abs() { fx.signum() } else { 0.0 };
     let step = if pose.walk > 0.0 { pose.walk.sin() } else { 0.0 };
     let bob = if pose.walk > 0.0 { (pose.walk * 2.0).sin().abs() } else { (pose.time * 2.5).sin() * 0.3 };
     let crouch = if pose.crouch { 2.0 } else { 0.0 };
     draw_ellipse(o.x, o.y, 6.0 * u, 2.5 * u, 0.0, Color::new(0.0, 0.0, 0.0, 0.35));
 
-    // Parts are gathered first so a single outline pass can surround every layer.
-    let mut parts: Vec<(f32, f32, f32, f32, Color)> = Vec::with_capacity(48);
-    let mut add = |x: f32, y: f32, w: f32, h: f32, c: Color| parts.push((x, y - bob * 0.5, w, h, c));
     let tw = 8.0 + broad * 2.0;
     let torso_y = -12.0 + crouch;
-    let head_y = -20.0 + crouch;
-
-    if look.opt[S_ARMOR] == 3 { add(-tw / 2.0 - 1.0, torso_y, tw + 2.0, 10.0, col(S_ARMOR)); }
-    if pose.pack > 0.05 && look.opt[S_PACK] == 0 && !back { let s = 2.0 + pose.pack.min(1.0) * 3.0; add(-tw / 2.0 - s + 1.0, torso_y + 1.0, s, 7.0, hex(0x7a5a32)); add(tw / 2.0 - 1.0, torso_y + 1.0, s, 7.0, hex(0x7a5a32)); }
-
-    // Legs and shoes.
-    let shorts = look.opt[S_PANTS] == 3;
-    let pants = col(S_PANTS);
-    for (k, lx) in [(-1.0f32, -3.5f32), (1.0, 0.5)] {
-        let lift = (step * k).max(0.0) * 2.0;
-        add(lx, -5.0 - lift + crouch * 0.5, 3.0, 4.0 - crouch * 0.5, if shorts { skin } else { pants });
-        if shorts { add(lx, -5.0 - lift, 3.0, 2.0, pants); }
-        if look.opt[S_PANTS] == 1 { add(lx + if k < 0.0 { 0.0 } else { 2.0 }, -4.0 - lift, 1.0, 1.5, shade(pants, 0.7)); }
-        if look.opt[S_KNEES] == 1 { add(lx, -3.5 - lift, 3.0, 1.5, hex(0x333338)); }
-        let boot = [1.5, 2.5, 3.0][look.opt[S_SHOES] as usize];
-        add(lx - 0.5, -lift - boot + 0.5, 4.0, boot, col(S_SHOES));
-    }
-
-    // Torso.
     let top = col(S_TOP);
     let kind = look.opt[S_TOP];
-    add(-tw / 2.0, torso_y, tw, 8.0 - crouch * 0.5, top);
-    add(-tw / 2.0, torso_y, tw, 1.0, shade(top, 1.35));
-    // Rim light on the top edge for readability against dark ground.
-    if !pose.flash { add(-tw / 2.0, torso_y, tw, 0.8, shade(top, 1.55)); }
-    match kind {
-        1 => { add(-tw / 2.0, torso_y, 1.5, 3.0, skin); add(tw / 2.0 - 1.5, torso_y, 1.5, 3.0, skin); }
-        2 => { add(-2.5, torso_y, 5.0, 1.5, shade(top, 0.7)); add(-2.5, torso_y + 5.0, 5.0, 2.0, shade(top, 0.8)); }
-        3 if !back => { add(-1.0, torso_y, 2.0, 8.0, hex(0xd8d8d8)); add(-2.0, torso_y, 1.0, 5.0, shade(top, 0.6)); add(1.0, torso_y, 1.0, 5.0, shade(top, 0.6)); }
-        4 if !back => { add(-0.5, torso_y, 1.0, 7.0, hex(0x30303a)); add(-2.0, torso_y, 4.0, 1.0, hex(0xf4f4f4)); }
-        _ => {}
-    }
-    match look.opt[S_ARMOR] {
-        1 => { let c = col(S_ARMOR); add(-tw / 2.0 + 0.5, torso_y + 1.0, tw - 1.0, 5.5, c); add(-2.5, torso_y + 3.0, 2.0, 2.0, shade(c, 1.4)); add(0.5, torso_y + 3.0, 2.0, 2.0, shade(c, 1.4)); }
-        2 => { let c = col(S_ARMOR); add(-tw / 2.0 - 1.0, torso_y, tw + 2.0, 7.0, c); add(-tw / 2.0 - 1.5, torso_y, 3.0, 3.0, shade(c, 1.3)); add(tw / 2.0 - 1.5, torso_y, 3.0, 3.0, shade(c, 1.3)); }
-        _ => {}
-    }
-    add(-tw / 2.0, torso_y + 7.0 - crouch * 0.5, tw, 1.0, hex(0x2a2420));
-    if back && look.opt[S_ARMOR] == 3 { add(-tw / 2.0 - 1.0, torso_y, tw + 2.0, 10.0, col(S_ARMOR)); }
-    if back && pose.pack > 0.05 && look.opt[S_PACK] == 0 { let s = 4.0 + pose.pack.min(1.0) * 4.0; add(-s / 2.0, torso_y + 0.5, s, s, hex(0x7a5a32)); }
-
-    // Head.
-    add(-5.0, head_y, 10.0, 8.5, skin);
-    let hc = col(S_HAIR);
-    match look.opt[S_HAIR] {
-        0 => { add(-5.5, head_y - 1.5, 11.0, 3.5, hc); add(-5.5, head_y, 2.0, 4.0, hc); }
-        1 => add(-4.5, head_y - 0.5, 9.0, 2.0, shade(hc, 0.8)),
-        2 => { add(-5.5, head_y - 1.5, 11.0, 3.5, hc); add(-6.0, head_y + 1.0, 2.0, 9.0, hc); add(4.0, head_y + 1.0, 2.0, 9.0, hc); }
-        3 => { add(-6.0, head_y - 2.0, 12.0, 4.0, hc); add(-6.0, head_y, 2.5, 7.0, hc); add(3.5, head_y, 2.5, 7.0, hc); add(-3.0, head_y - 3.0, 3.0, 2.0, hc); add(1.0, head_y - 3.0, 3.0, 2.0, hc); }
-        4 => { add(-6.0, head_y - 3.0, 12.0, 5.0, hc); add(-6.5, head_y + 1.0, 2.5, 10.0, hc); add(4.0, head_y + 1.0, 2.5, 10.0, hc); }
-        5 => { add(-5.5, head_y - 1.0, 11.0, 3.0, hc); for i in 0..4 { add(-7.0, head_y + i as f32 * 2.5, 2.0, 2.0, hc); add(5.0, head_y + i as f32 * 2.5, 2.0, 2.0, hc); } }
-        _ => add(-2.0, head_y + 0.5, 3.0, 1.0, shade(skin, 1.2)),
-    }
-    if back {
-        if !matches!(look.opt[S_HAIR], 1 | 6) { add(-5.0, head_y, 10.0, 7.0, hc); }
-    } else {
-        let e = side * 1.5;
-        let ey = head_y + 3.5;
-        add(-3.0 + e, ey, 1.5, 2.0, dark);
-        add(1.5 + e, ey, 1.5, 2.0, dark);
-        match look.opt[S_FACE] {
-            1 => { add(-3.5 + e, ey - 1.0, 2.5, 0.8, dark); add(1.0 + e, ey - 1.0, 2.5, 0.8, dark); }
-            2 => add(0.0 + e, ey + 3.0, 2.5, 0.8, dark),
-            3 => { add(1.0 + e, ey - 0.5, 2.5, 3.0, hex(0x7a3a70)); add(-2.0, head_y + 1.0, 1.0, 3.0, hex(0xb02828)); }
-            _ => add(-1.0 + e, ey + 3.0, 2.0, 0.7, shade(skin, 0.6)),
-        }
-        match look.opt[S_BEARD] {
-            1 => add(-3.0 + e, head_y + 7.0, 6.0, 1.5, shade(skin, 0.7)),
-            2 => add(-1.5 + e, head_y + 7.0, 3.0, 2.5, col(S_BEARD)),
-            3 => add(-4.0 + e, head_y + 6.0, 8.0, 3.5, col(S_BEARD)),
-            _ => {}
-        }
-        match look.opt[S_MARKS] {
-            1 => add(2.5 + e, head_y + 2.0, 0.8, 5.0, hex(0xa05050)),
-            2 => add(-4.0 + e, head_y + 6.0, 2.0, 2.0, hex(0x2f5a6a)),
-            3 => add(-2.0, torso_y - 0.5, 2.0, 1.5, hex(0x2f5a6a)),
-            _ => {}
-        }
-        let m = col(S_MASK);
-        match look.opt[S_MASK] {
-            1 => add(-3.0 + e, head_y + 5.5, 6.0, 3.0, hex(0xbfe0ee)),
-            2 => { add(-4.5 + e, head_y + 5.5, 9.0, 3.0, m); add(-2.0 + e, head_y + 8.5, 4.0, 1.5, m); }
-            3 => { add(-4.0 + e, head_y + 3.0, 8.0, 5.5, hex(0x404448)); add(-3.0 + e, head_y + 3.5, 2.0, 2.0, hex(0x9fe0c0)); add(1.0 + e, head_y + 3.5, 2.0, 2.0, hex(0x9fe0c0)); add(-1.5 + e, head_y + 7.0, 3.0, 3.0, hex(0x25282c)); }
-            4 => { add(-4.0 + e, head_y + 2.0, 8.0, 7.0, hex(0xece6d8)); add(-2.5 + e, head_y + 4.0, 1.5, 1.5, dark); add(1.0 + e, head_y + 4.0, 1.5, 1.5, dark); add(-0.5 + e, head_y + 2.0, 1.0, 1.5, hex(0xb83232)); }
-            5 => { add(-4.0 + e, head_y + 2.0, 8.0, 7.0, hex(0xf8f8f8)); add(-2.5 + e, head_y + 3.5, 1.5, 2.0, hex(0x3c8fc0)); add(1.0 + e, head_y + 3.5, 1.5, 2.0, hex(0x3c8fc0)); add(-1.0 + e, head_y + 5.5, 2.0, 1.5, hex(0xd83232)); add(-2.5 + e, head_y + 7.5, 5.0, 1.0, hex(0xd83232)); }
-            _ => {}
-        }
-        match look.opt[S_EYES] {
-            1 => { add(-4.0 + e, ey - 0.3, 3.5, 2.3, hex(0x101018)); add(0.5 + e, ey - 0.3, 3.5, 2.3, hex(0x101018)); add(-0.5 + e, ey, 1.0, 0.8, hex(0x101018)); }
-            2 => for x in [-3.8, 0.8] { add(x + e, ey - 0.6, 3.0, 0.6, hex(0xc8ccd8)); add(x + e, ey + 2.0, 3.0, 0.6, hex(0xc8ccd8)); },
-            _ => {}
-        }
-    }
-    let hat = col(S_HAT);
-    match look.opt[S_HAT] {
-        1 => { add(-5.5, head_y - 2.0, 11.0, 3.5, hat); if !back { add(-4.0 + side * 3.0, head_y + 1.0, 8.0, 1.2, shade(hat, 0.7)); } }
-        2 => { add(-5.5, head_y - 2.5, 11.0, 4.0, hat); add(-5.5, head_y + 1.0, 11.0, 1.5, shade(hat, 1.3)); }
-        3 => { add(-6.0, head_y - 2.5, 12.0, 6.0, hat); add(-5.0, head_y - 2.0, 3.0, 1.0, shade(hat, 1.6)); if !back { add(-4.0 + side * 1.5, head_y + 2.5, 8.0, 3.5, hex(0x6fc0e8)); } }
-        4 => { add(-5.5, head_y - 2.0, 11.0, 3.0, hat); add(-6.0, head_y + 0.5, 12.0, 1.2, dark); add(-1.0, head_y - 1.0, 2.0, 1.5, hex(0xf0c840)); }
-        5 => { add(-6.0, head_y - 2.0, 12.0, 4.5, hex(0x55663a)); add(-6.5, head_y + 2.0, 13.0, 1.0, hex(0x3c4a28)); }
-        6 | 7 => { add(-5.0, head_y - 2.5, 10.0, 1.2, dark); let s = if look.opt[S_HAT] == 6 { 3.5 } else { 2.5 }; add(-6.0 - s / 2.0 + 1.0, head_y + 2.0, s, s + 1.0, hat); add(5.0 - 1.0 + (2.0 - s / 2.0), head_y + 2.0, s, s + 1.0, hat); }
-        _ => {}
-    }
-
-    for &(x, y, w, h, _) in &parts { draw_rectangle(o.x + (x - 0.8) * u, o.y + (y - 0.8) * u, (w + 1.6) * u, (h + 1.6) * u, dark); }
-    for &(x, y, w, h, c) in &parts {
-        draw_rectangle(o.x + x * u, o.y + y * u, w * u, h * u, if pose.flash { WHITE } else { c });
-    }
+    // v0.3: ลำตัว/หัว/ขาจากรีเฟอเรนซ์สไปรต์ (assets/characters.png)
+    //       แขนถืออาวุธ + อาวุธยังคงวาดแบบ procedural ด้านล่างเหมือนเดิม
+    crate::sprites::body(look, pose, o, u);
 
     // Arms aim independently of the body; melee swings wind up, strike and recover.
     let w = &WEAPONS[pose.weapon];
     let shoulder = o + vec2(0.0, torso_y + 2.5 - bob * 0.5) * u;
     let swing = if pose.swing > 0.0 && w.class == Class::Melee { let t = 1.0 - (pose.swing / 0.3).min(1.0); if t < 0.25 { -1.6 * t * 4.0 } else { -1.6 + 2.8 * ((t - 0.25) / 0.45).min(1.0) } } else { 0.0 };
     let recoil = if pose.swing > 0.0 && w.class != Class::Melee { (pose.swing / 0.3).min(1.0) * 2.0 } else { 0.0 };
-    let armed = pose.weapon != 0 || pose.swing > 0.0;
+    let armed = pose.weapon != 0;
+    if armed {
     for k in [-1.0f32, 1.0] {
         let from = shoulder + vec2(k * (tw / 2.0 + 0.5), 0.0) * u;
         let main = k > 0.0;
@@ -177,6 +69,7 @@ pub fn character(look: &Look, pose: &Pose, o: Vec2, u: f32) {
         draw_rectangle(hand.x - 1.5 * u, hand.y - 1.5 * u, 3.0 * u, 3.0 * u, glove);
         if look.opt[S_JEWEL] != 0 && main == (look.opt[S_JEWEL] != 1) { let m = from.lerp(hand, 0.8); draw_rectangle(m.x - u, m.y - u, 2.0 * u, 2.0 * u, hex(0xf0c840)); }
         if main && pose.weapon != 0 { held(pose.weapon, hand, dir, u); }
+    }
     }
     // Grime and blood accumulate on the body.
     let spots = (pose.dirt * 8.0) as usize;
@@ -244,7 +137,18 @@ fn tile(v: &View, g: &Game, tx: i32, ty: i32) {
         }
         Tile::Fence => { base(0x8a8a88); v.rect(x, y + 12.0, TILE, 3.0, hex(0x50545c)); for k in 0..4 { v.rect(x + 3.0 + k as f32 * 8.0, y + 6.0, 3.0, 20.0, hex(0x70767e)); } }
         Tile::Rubble => { let c = base(0x6a625a); speck(c, 1.5); v.rect(x + (h % 20) as f32, y + ((h >> 4) % 20) as f32, 9.0, 6.0, hex(0x8a8078)); v.rect(x + ((h >> 8) % 24) as f32, y + ((h >> 2) % 24) as f32, 6.0, 5.0, hex(0x48423c)); }
-        Tile::Tree => { base(0x5a9a46); v.circle(vec2(x + 18.0, y + 22.0), 13.0, Color::new(0.0, 0.0, 0.0, 0.3)); v.rect(x + 13.0, y + 16.0, 6.0, 12.0, hex(0x6a4428)); v.circle(vec2(x + 16.0, y + 12.0), 15.0, hex(0x1f4a28)); v.circle(vec2(x + 16.0, y + 11.0), 13.0, hex(0x3f7a35)); v.circle(vec2(x + 12.0, y + 7.0), 5.0, hex(0x62a048)); }
+        Tile::Tree => {
+            base(0x5a9a46);
+            v.circle(vec2(x + 18.0, y + 22.0), 13.0, Color::new(0.0, 0.0, 0.0, 0.3));
+            // v0.3: ต้นไม้จากรีเฟอเรนซ์ (oak/palm/pine/street tree) — เลือกด้วย hash ไทล์
+            let feet = v.pt(vec2(x + 16.0, y + 30.0));
+            if !crate::sprites::draw_tree(h, feet, v.zoom) {
+                v.rect(x + 13.0, y + 16.0, 6.0, 12.0, hex(0x6a4428));
+                v.circle(vec2(x + 16.0, y + 12.0), 15.0, hex(0x1f4a28));
+                v.circle(vec2(x + 16.0, y + 11.0), 13.0, hex(0x3f7a35));
+                v.circle(vec2(x + 12.0, y + 7.0), 5.0, hex(0x62a048));
+            }
+        }
     }
 }
 
@@ -252,6 +156,19 @@ fn prop(v: &View, p: &Prop) {
     use PropKind::*;
     let (x, y) = (p.x, p.y);
     let f = |c: u32| if p.flash > 0.0 { WHITE } else { hex(c) };
+    // v0.3: พรอปบางชนิดเปลี่ยนเป็นสไปรต์จากรีเฟอเรนซ์ — ไม่เจอ sprite ค่อย fallback เดิม
+    let sp = v.pt(vec2(x, y));
+    let sprite = match p.kind {
+        Trash => crate::sprites::draw_prop("trash_0_2", sp, 20.0, v.zoom, WHITE),
+        Dumpster => crate::sprites::draw_prop("trash_0_0", sp, 26.0, v.zoom, WHITE),
+        Hydrant => crate::sprites::draw_prop("hydrant_0_0", sp, 22.0, v.zoom, WHITE),
+        Cone => crate::sprites::draw_prop("cone_0_0", sp, 17.0, v.zoom, WHITE),
+        _ => false,
+    };
+    if sprite {
+        if p.flash > 0.0 { v.rect(x - 9.0, y - 12.0, 18.0, 24.0, Color::new(1.0, 1.0, 1.0, 0.5)); }
+        return;
+    }
     let boxed = |w: f32, h: f32, c: u32| { v.rect(x - w / 2.0 - 1.5, y - h / 2.0 - 1.5, w + 3.0, h + 3.0, hex(0x15121a)); v.rect(x - w / 2.0, y - h / 2.0, w, h, f(c)); v.rect(x - w / 2.0, y - h / 2.0, w, 3.0, shade(f(c), 1.3)); };
     match p.kind {
         Trash => { boxed(14.0, 18.0, 0x7a8490); v.rect(x - 8.0, y - 11.0, 16.0, 4.0, f(0x9aa4b0)); }
@@ -286,22 +203,26 @@ fn car(v: &View, c: &Car, occupied_color: bool) {
         draw_rectangle_ex(p.x, p.y, w * v.zoom, h * v.zoom, DrawRectangleParams { offset: vec2(0.5, 0.5), rotation: rot, color: col });
     };
     part(3.0, 4.0, len + 2.0, wid + 2.0, Color::new(0.0, 0.0, 0.0, 0.3));
-    for (sx, sy) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] { part(sx * len * 0.3, sy * wid * 0.5, 10.0, 6.0, hex(0x141418)); }
-    part(0.0, 0.0, len + 3.0, wid + 3.0, hex(0x15121a));
-    part(0.0, 0.0, len, wid, body);
-    if c.kind == CarKind::Bike { part(0.0, 0.0, 10.0, 8.0, hex(0x22242a)); return; }
-    part(len * 0.14, 0.0, len * 0.18, wid - 6.0, hex(0x8fd0f0));
-    part(-len * 0.28, 0.0, len * 0.12, wid - 7.0, hex(0x5a8ab0));
-    part(-len * 0.08, 0.0, len * 0.26, wid - 5.0, shade(body, 1.2));
-    part(len * 0.48, -wid * 0.3, 3.0, 5.0, hex(0xfff0a0));
-    part(len * 0.48, wid * 0.3, 3.0, 5.0, hex(0xfff0a0));
-    match c.kind {
-        CarKind::Cruiser => { part(-4.0, -4.0, 5.0, 7.0, hex(0xe03030)); part(-4.0, 4.0, 5.0, 7.0, hex(0x3060e0)); }
-        CarKind::Taxi => part(-4.0, 0.0, 6.0, 10.0, hex(0x202020)),
-        CarKind::Van => part(-len * 0.2, 0.0, 12.0, 12.0, hex(0xd9bd3c)),
-        CarKind::Truck => part(-len * 0.27, 0.0, len * 0.4, wid - 4.0, hex(0xb0a890)),
-        _ => {}
+    let tint = if c.hp <= 0.0 { Color::new(0.30, 0.28, 0.27, 1.0) } else { WHITE };
+    if !crate::sprites::draw_car(c.kind, v.pt(c.pos), rot, len, tint) {
+        for (sx, sy) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] { part(sx * len * 0.3, sy * wid * 0.5, 10.0, 6.0, hex(0x141418)); }
+        part(0.0, 0.0, len + 3.0, wid + 3.0, hex(0x15121a));
+        part(0.0, 0.0, len, wid, body);
+        if c.kind == CarKind::Bike { part(0.0, 0.0, 10.0, 8.0, hex(0x22242a)); return; }
+        part(len * 0.14, 0.0, len * 0.18, wid - 6.0, hex(0x8fd0f0));
+        part(-len * 0.28, 0.0, len * 0.12, wid - 7.0, hex(0x5a8ab0));
+        part(-len * 0.08, 0.0, len * 0.26, wid - 5.0, shade(body, 1.2));
+        part(len * 0.48, -wid * 0.3, 3.0, 5.0, hex(0xfff0a0));
+        part(len * 0.48, wid * 0.3, 3.0, 5.0, hex(0xfff0a0));
+        match c.kind {
+            CarKind::Cruiser => { part(-4.0, -4.0, 5.0, 7.0, hex(0xe03030)); part(-4.0, 4.0, 5.0, 7.0, hex(0x3060e0)); }
+            CarKind::Taxi => part(-4.0, 0.0, 6.0, 10.0, hex(0x202020)),
+            CarKind::Van => part(-len * 0.2, 0.0, 12.0, 12.0, hex(0xd9bd3c)),
+            CarKind::Truck => part(-len * 0.27, 0.0, len * 0.4, wid - 4.0, hex(0xb0a890)),
+            _ => {}
+        }
     }
+    if c.flash > 0.0 { part(0.0, 0.0, len + 3.0, wid + 3.0, Color::new(1.0, 1.0, 1.0, 0.45)); }
     if occupied_color && c.occupied { part(2.0, 0.0, 7.0, 7.0, hex(0xe8b88a)); }
     if c.hp > 0.0 && c.hp < c.kind.spec().3 * 0.4 { v.circle(c.pos + vec2((get_time() * 9.0).sin() as f32 * 4.0, -10.0), 7.0, Color::new(0.2, 0.2, 0.2, 0.7)); }
 }
@@ -321,9 +242,17 @@ pub fn world(g: &Game, v: &View) {
     for ty in (a.y / TILE).floor() as i32..=(b.y / TILE).ceil() as i32 {
         for tx in (a.x / TILE).floor() as i32..=(b.x / TILE).ceil() as i32 { tile(v, g, tx, ty); }
     }
+    // ป้ายร้าน: แผ่นดำ + แสงนีออน (กระพริบตอนกลางคืน) + ชื่อร้าน
     for s in &g.world.stores {
         let p = vec2(s.x, s.y);
-        if visible(p) { v.circle(p, 10.0, Color::new(1.0, 0.85, 0.3, 0.45)); label(v.pt(p - vec2(0.0, 24.0)), s.shop.name(), 8.0 * v.zoom, hex(0xfff0c0)); }
+        if !visible(p) { continue; }
+        let hsh = hash(s.x as i32, s.y as i32);
+        let neon = [0xff5fa2u32, 0x5fd8ff, 0xffd85f, 0x8dff6a][(hsh % 4) as usize];
+        let flick = if g.night() { 0.7 + 0.3 * ((g.time * 6.0 + (hsh % 10) as f32).sin()) } else { 1.0 };
+        let c = shade(hex(neon), flick);
+        v.rect(s.x - 15.0, s.y - 32.0, 30.0, 12.0, hex(0x14161c));
+        if g.night() { v.circle(p - vec2(0.0, 26.0), 15.0, Color::new(c.r * 0.5, c.g * 0.5, c.b * 0.5, 0.28)); }
+        label(v.pt(p - vec2(0.0, 24.0)), s.shop.name(), 8.0 * v.zoom, c);
     }
     for p in &g.world.props { if p.hp > 0.0 && visible(vec2(p.x, p.y)) { prop(v, p); } }
     for d in &g.drops {
@@ -341,7 +270,8 @@ pub fn world(g: &Game, v: &View) {
     for i in order {
         let act = &g.actors[i];
         let at = v.pt(act.pos + vec2(0.0, 8.0));
-        if act.down > 0.0 { draw_ellipse(at.x, at.y, 12.0 * v.zoom, 6.0 * v.zoom, 0.0, hex(SWATCHES[act.look.col[S_TOP] as usize])); v.circle(act.pos + vec2(12.0, 6.0), 6.0, hex(SKINS[act.look.col[S_SKIN] as usize])); continue; }
+        // ล้ม/ตาย → นอนคว่ำด้วยสไปรต์ (หมุน 90°)
+        if act.down > 0.0 { crate::sprites::down(&act.look, at, v.zoom * 1.15); continue; }
         let player = i == 0;
         let pose = Pose {
             facing: act.facing, walk: if act.vel.length() > 12.0 { act.walk } else { 0.0 }, swing: act.swing,

@@ -4,9 +4,9 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 
 ![Gameplay](docs/screenshots/play.png)
 
-| Menu (v0.2 build) | Character creator |
+| Menu (v0.3 build) | Character creator |
 |---|---|
-| ![Menu v0.2](docs/screenshots/v02.png) | ![Creator](docs/screenshots/creator.png) |
+| ![Menu v0.3](docs/screenshots/v03.png) | ![Creator](docs/screenshots/creator.png) |
 
 ## Play on Android
 
@@ -27,8 +27,9 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 
 Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for touch.
 
-## What is in v0.2
+## What is in v0.3
 
+- **Art:** characters, vehicles, trees and street props are now frame-by-frame sprites generated from the reference sheets (8-direction walk, attack, carry, idle, death) — see `tools/make_characters.py` and `tools/make_vehicles.py`
 - **Onboarding:** one-time contextual hints for aiming, combat, jobs, vehicles and weapon mods
 - **Character:** 17 cosmetic layers, colour swatches, outfit effects on NPC reactions
 - **Progression:** nine uncapped stats, perks, gym training, books, food, district discovery bonuses
@@ -45,9 +46,9 @@ Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for tou
 This is an early prototype.
 
 - The map is 150 x 150 tiles, far smaller than a full open world.
-- Art is drawn by code with simple shapes; hand-drawn sprite sheets are planned (see `docs/ART_BIBLE.md`).
+- Tiles, interiors and most props are still drawn by code; characters, vehicles, trees and street props use reference-based sprites (see `docs/ART_BIBLE.md`).
 - NPC AI is basic and has no path finding.
-- Vaulting, door kicks and reloads use lightweight motion; there are no frame-by-frame sprite animations yet.
+- Frame-by-frame animation covers walking, attacking, carrying, idling and downed actors; vaulting, door kicks and reloads still use lightweight motion.
 - Flashbang, EMP and stun effects are simplified.
 - World damage, dropped items and vehicles are not saved, only the character.
 - Frame rate is auto-tuned; measure it on a physical phone with the FPS readout.
@@ -61,7 +62,8 @@ This is an early prototype.
 | `src/world.rs` | City generation and destructible tiles |
 | `src/game.rs` | Combat, AI, vehicles, law, interactions |
 | `src/events.rs` | Random events and performance budgets |
-| `src/render.rs` | Procedural pixel art |
+| `src/render.rs` | World rendering, effects, procedural fallback |
+| `src/sprites.rs` | Sprite layer: characters, vehicles, trees, props (atlas in `assets/*.png`) |
 | `src/ui.rs`, `src/screens.rs` | Touch controls, HUD, menus |
 | `src/tutorial.rs` | One-time contextual hints |
 | `src/audio.rs` | Synthesised sound and music |

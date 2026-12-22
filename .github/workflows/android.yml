@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Rust build (Swatinem)
+        uses: Swatinem/rust-cache@v2
       - name: Generate button PNGs
         run: pip install pillow && python3 tools/make_buttons.py
       - name: Install audio headers
@@ -39,17 +41,36 @@ jobs:
             git commit -m "Add generated button PNGs"
             git push
           fi
-      - name: Build unsigned APK
-        run: docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk sh -c "rustc --version && rustup toolchain install 1.86.0 --profile minimal && rustup target add --toolchain 1.86.0 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android && rustup default 1.86.0 && cargo quad-apk build --release --nosign"
+      - name: Prepare CI cache mounts
+        run: mkdir -p .ci-cache/cargo .ci-cache/rustup .ci-cache/target
+      - name: Cache toolchain, registry & build outputs
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache
+          key: apk-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}-${{ hashFiles('src/**') }}
+          restore-keys: |
+            apk-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+      - name: Build debug APK (branches & PRs)
+        if: github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          docker run --rm -v "$PWD:/root/src" -v "$PWD/.ci-cache/cargo:/root/.cargo" -v "$PWD/.ci-cache/rustup:/root/.rustup" -v "$PWD/.ci-cache/target:/root/src/target" -w /root/src notfl3/cargo-apk sh -c "rustc --version && rustup toolchain install 1.86.0 --profile minimal && rustup target add --toolchain 1.86.0 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android && rustup default 1.86.0 && cargo quad-apk build --nosign"
+          sudo chown -R "$USER" .ci-cache target || true
+      - name: Build release APK (main & tags)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+        run: |
+          docker run --rm -v "$PWD:/root/src" -v "$PWD/.ci-cache/cargo:/root/.cargo" -v "$PWD/.ci-cache/rustup:/root/.rustup" -v "$PWD/.ci-cache/target:/root/src/target" -w /root/src notfl3/cargo-apk sh -c "rustc --version && rustup toolchain install 1.86.0 --profile minimal && rustup target add --toolchain 1.86.0 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android && rustup default 1.86.0 && cargo quad-apk build --release --nosign"
+          sudo chown -R "$USER" .ci-cache target || true
       - name: Align and sign
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
-          sudo chown -R "$USER" target
+          sudo chown -R "$USER" .ci-cache target || true
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          SRC=$(find target/android-artifacts/release/apk -name '*.apk' | head -1)
+          SRC=$(find .ci-cache/target/android-artifacts/release/apk -name '*.apk' | head -1)
+          if [ -z "$SRC" ]; then echo "::error::release APK not found under .ci-cache/target"; exit 1; fi
           if [ -n "$KEYSTORE_B64" ]; then
             # Stable key from repository secrets, so later versions install as updates.
             echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
@@ -65,12 +86,22 @@ jobs:
             --out chaos-block.apk /tmp/aligned.apk
           "$TOOLS/apksigner" verify --verbose chaos-block.apk
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
         with:
           name: chaos-block-apk
           path: chaos-block.apk
+      - name: Upload debug APK
+        if: github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaos-block-debug-apk
+          path: .ci-cache/target/android-artifacts/debug/apk/*.apk
+          if-no-files-found: warn
+          include-hidden-files: true
 
   smoke:
     needs: apk
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

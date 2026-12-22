@@ -90,8 +90,9 @@ impl Stats {
     pub fn bonus(&self, s: usize) -> f32 { ((self.level[s] - 1) as f32).sqrt() }
 }
 
+/// One weapon in the inventory. `mods`: bit 0 = scope, bit 1 = extended magazine.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Slot { pub weapon: usize, pub mag: u16, pub count: u16 }
+pub struct Slot { pub weapon: usize, pub mag: u16, pub count: u16, pub mods: u8 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Profile {
@@ -102,7 +103,7 @@ pub struct Profile {
     pub perks: u32,
     pub cash: u32,
     pub ammo: u32,
-    pub items: [u16; 13],
+    pub items: [u16; 15],
     pub weapons: Vec<Slot>,
     pub equipped: usize,
     pub rep: [i32; 3], // Red Fangs, Blue Tide, Civilians
@@ -112,19 +113,22 @@ pub struct Profile {
     pub clock: f32,
     pub achievements: u32,
     pub jobs_done: u32,
+    pub tutorial: u32,
+    pub visited: u32,
 }
 
 impl Default for Profile {
     fn default() -> Self {
-        let mut items = [0u16; 13];
+        let mut items = [0u16; 15];
         items[Item::Medkit as usize] = 2;
         items[Item::Burger as usize] = 1;
         Profile {
             name: "PLAYER_01".into(), look: Look::default(), stats: Stats::default(), skill_points: 0, perks: 0,
             cash: 150, ammo: 60, items,
-            weapons: vec![Slot { weapon: 0, mag: 0, count: 1 }, Slot { weapon: weapon_id("Wooden Bat"), mag: 0, count: 1 },
-                          Slot { weapon: weapon_id("9mm Pistol"), mag: 15, count: 1 }],
+            weapons: vec![Slot { weapon: 0, mag: 0, count: 1, mods: 0 }, Slot { weapon: weapon_id("Wooden Bat"), mag: 0, count: 1, mods: 0 },
+                          Slot { weapon: weapon_id("9mm Pistol"), mag: 15, count: 1, mods: 0 }],
             equipped: 0, rep: [0; 3], hp: 100.0, heat: 0.0, pos: (0.0, 0.0), clock: 9.0, achievements: 0, jobs_done: 0,
+            tutorial: 0, visited: 0,
         }
     }
 }
@@ -144,14 +148,14 @@ impl Profile {
         if let Some(s) = self.weapons.iter_mut().find(|s| s.weapon == id) {
             if WEAPONS[id].class == Class::Thrown { s.count = s.count.saturating_add(1); } else { self.ammo += WEAPONS[id].mag as u32; }
         } else {
-            self.weapons.push(Slot { weapon: id, mag: WEAPONS[id].mag, count: 1 });
+            self.weapons.push(Slot { weapon: id, mag: WEAPONS[id].mag, count: 1, mods: 0 });
         }
         true
     }
 
     pub fn serialize(&self) -> String {
         let join = |v: &mut dyn Iterator<Item = String>| v.collect::<Vec<_>>().join(",");
-        let mut s = String::from("chaos-block-save=1\n");
+        let mut s = String::from("chaos-block-save=2\n");
         let mut put = |k: &str, v: String| { s.push_str(k); s.push('='); s.push_str(&v); s.push('\n'); };
         put("name", self.name.clone());
         put("opt", join(&mut self.look.opt.iter().map(|x| x.to_string())));
@@ -159,16 +163,20 @@ impl Profile {
         put("lvl", join(&mut self.stats.level.iter().map(|x| x.to_string())));
         put("xp", join(&mut self.stats.xp.iter().map(|x| x.to_string())));
         put("items", join(&mut self.items.iter().map(|x| x.to_string())));
-        put("weapons", join(&mut self.weapons.iter().map(|w| format!("{}:{}:{}", w.weapon, w.mag, w.count))));
+        put("weapons", join(&mut self.weapons.iter().map(|w| format!("{}:{}:{}:{}", w.weapon, w.mag, w.count, w.mods))));
         put("rep", join(&mut self.rep.iter().map(|x| x.to_string())));
         put("num", format!("{},{},{},{},{},{},{},{},{},{},{},{}", self.skill_points, self.perks, self.cash, self.ammo,
             self.equipped, self.hp, self.heat, self.pos.0, self.pos.1, self.clock, self.achievements, self.jobs_done));
+        put("tut", self.tutorial.to_string());
+        put("vis", self.visited.to_string());
         s
     }
 
     pub fn parse(text: &str) -> Option<Profile> {
         let mut lines = text.lines();
-        if lines.next()? != "chaos-block-save=1" { return None; }
+        // Saves carry a version number; accept every version up to the current one.
+        let ver: u32 = lines.next()?.strip_prefix("chaos-block-save=")?.parse().ok()?;
+        if ver > 2 { return None; }
         let mut p = Profile::default();
         fn fill<T: std::str::FromStr + Copy>(dst: &mut [T], v: &str) {
             for (d, s) in dst.iter_mut().zip(v.split(',')) { if let Ok(x) = s.parse() { *d = x; } }
@@ -183,20 +191,29 @@ impl Profile {
                 "xp" => fill(&mut p.stats.xp, v),
                 "items" => fill(&mut p.items, v),
                 "rep" => fill(&mut p.rep, v),
+                "tut" => p.tutorial = v.parse().unwrap_or(0),
+                "vis" => p.visited = v.parse().unwrap_or(0),
                 "weapons" => {
                     p.weapons = v.split(',').filter_map(|w| {
                         let mut it = w.split(':');
                         let weapon: usize = it.next()?.parse().ok()?;
                         if weapon >= WEAPONS.len() { return None; }
-                        Some(Slot { weapon, mag: it.next()?.parse().ok()?, count: it.next()?.parse().ok()? })
+                        let mag: u16 = it.next()?.parse().ok()?;
+                        let count: u16 = it.next()?.parse().ok()?;
+                        let mods: u8 = it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+                        Some(Slot { weapon, mag, count, mods })
                     }).collect();
                 }
                 "num" => {
-                    let n: Vec<f64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
-                    if n.len() != 12 { return None; }
-                    p.skill_points = n[0] as u32; p.perks = n[1] as u32; p.cash = n[2] as u32; p.ammo = n[3] as u32;
-                    p.equipped = n[4] as usize; p.hp = n[5] as f32; p.heat = n[6] as f32; p.pos = (n[7] as f32, n[8] as f32);
-                    p.clock = n[9] as f32; p.achievements = n[10] as u32; p.jobs_done = n[11] as u32;
+                    // Missing trailing fields keep their current values so future saves stay loadable.
+                    let cur = [p.skill_points as f64, p.perks as f64, p.cash as f64, p.ammo as f64, p.equipped as f64,
+                        p.hp as f64, p.heat as f64, p.pos.0 as f64, p.pos.1 as f64, p.clock as f64,
+                        p.achievements as f64, p.jobs_done as f64];
+                    let f: Vec<&str> = v.split(',').collect();
+                    let get = |i: usize| f.get(i).and_then(|s| s.parse::<f64>().ok()).unwrap_or(cur[i]);
+                    p.skill_points = get(0) as u32; p.perks = get(1) as u32; p.cash = get(2) as u32; p.ammo = get(3) as u32;
+                    p.equipped = get(4) as usize; p.hp = get(5) as f32; p.heat = get(6) as f32; p.pos = (get(7) as f32, get(8) as f32);
+                    p.clock = get(9) as f32; p.achievements = get(10) as u32; p.jobs_done = get(11) as u32;
                 }
                 _ => {}
             }
@@ -206,7 +223,7 @@ impl Profile {
             p.look.col[i] = p.look.col[i].min(if i == S_SKIN { 5 } else { 13 });
         }
         for l in &mut p.stats.level { *l = (*l).max(1); }
-        if p.weapons.is_empty() { p.weapons.push(Slot { weapon: 0, mag: 0, count: 1 }); }
+        if p.weapons.is_empty() { p.weapons.push(Slot { weapon: 0, mag: 0, count: 1, mods: 0 }); }
         p.equipped = p.equipped.min(p.weapons.len() - 1);
         Some(p)
     }
@@ -229,6 +246,13 @@ mod tests {
         let p = Profile::parse("chaos-block-save=1\nopt=200,200\nweapons=9999:0:1").unwrap();
         assert_eq!(p.look.opt[0], 2);
         assert_eq!(p.weapons.len(), 1);
+    }
+    #[test]
+    fn future_saves_and_partial_numbers_are_handled() {
+        assert!(Profile::parse("chaos-block-save=99").is_none());
+        let p = Profile::parse("chaos-block-save=2\nnum=5,6,7").unwrap();
+        assert_eq!((p.skill_points, p.perks, p.cash), (5, 6, 7));
+        assert_eq!(p.clock, 9.0);
     }
     #[test]
     fn stats_have_no_cap() {

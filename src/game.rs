@@ -3,8 +3,11 @@ use crate::audio::Sfx;
 use crate::data::*;
 use crate::events::Events;
 use crate::model::*;
+use crate::tutorial;
 use crate::world::*;
 use macroquad::math::{vec2, Vec2};
+#[cfg(not(test))]
+use macroquad::window::{screen_height, screen_width};
 
 pub const MAX_ACTORS: usize = 48;
 pub const MAX_PARTICLES: usize = 400;
@@ -154,11 +157,38 @@ pub struct Game {
     next_id: u32,
     spawn_timer: f32,
     crime_timer: f32,
+    pub flash: f32,
+    step_fx: f32,
+    vault_cd: f32,
+    pub fps: f32,
+    pub show_fps: bool,
+    pub quality: f32,
 }
 
 pub const ACHIEVEMENTS: [&str; 6] = ["First Blood", "Grand Theft Pixel", "Demolition Crew", "Most Wanted", "Working Stiff", "Gym Rat"];
 
 fn angle_vec(a: f32) -> Vec2 { vec2(a.cos(), a.sin()) }
+
+/// Magazine capacity including an extended-mag mod.
+fn mag_cap(s: &Slot) -> u16 {
+    let base = WEAPONS[s.weapon].mag;
+    base + if s.mods & 2 != 0 { base / 2 } else { 0 }
+}
+
+/// Distance past the camera edge where law spawns should appear.
+fn view_radius() -> f32 {
+    // Headless tests have no window; macroquad panics without one.
+    #[cfg(test)]
+    {
+        return 560.0;
+    }
+    #[cfg(not(test))]
+    {
+        let (sw, sh) = (screen_width(), screen_height());
+        let zoom = (sw.min(sh) / 420.0).max(0.6);
+        return (sw * sw + sh * sh).sqrt() * 0.5 / zoom + 60.0;
+    }
+}
 
 impl Game {
     pub fn new(mut profile: Profile, seed: u64) -> Game {
@@ -167,11 +197,12 @@ impl Game {
         profile.pos = pos;
         if profile.hp <= 0.0 { profile.hp = profile.max_hp(); }
         let mut g = Game {
-            world, rng: Rng(seed | 1), actors: Vec::new(), cars: Vec::new(), bullets: Vec::new(), bombs: Vec::new(),
-            particles: Vec::new(), fires: Vec::new(), clouds: Vec::new(), drops: Vec::new(), events: Events::new(),
+            world, rng: Rng(seed | 1), actors: Vec::with_capacity(64), cars: Vec::with_capacity(48), bullets: Vec::with_capacity(MAX_BULLETS), bombs: Vec::with_capacity(24),
+            particles: Vec::with_capacity(MAX_PARTICLES), fires: Vec::with_capacity(MAX_FIRES), clouds: Vec::with_capacity(8), drops: Vec::with_capacity(64), events: Events::new(),
             driving: None, shake: 0.0, hitstop: 0.0, time: 0.0, rain: 0.0, sneaking: false, stamina: 100.0, dodge: 0.0,
             combo: 0, combo_timer: 0.0, reload: 0.0, dirt: 0.0, job: None, messages: Vec::new(), sounds: Vec::new(),
             dead: 0.0, next_id: 1, spawn_timer: 0.0, crime_timer: 0.0, profile,
+            flash: 0.0, step_fx: 0.0, vault_cd: 0.0, fps: 0.0, show_fps: false, quality: 1.0,
         };
         let p = vec2(pos.0, pos.1);
         let hp = g.profile.hp;
@@ -256,8 +287,9 @@ impl Game {
     }
 
     pub fn burst(&mut self, pos: Vec2, color: u32, n: usize, speed: f32) {
+        let cap = ((MAX_PARTICLES as f32 * (0.55 + 0.45 * self.quality)) as usize).max(64);
         for _ in 0..n {
-            if self.particles.len() >= MAX_PARTICLES { self.particles.swap_remove(0); }
+            if self.particles.len() >= cap { self.particles.swap_remove(0); }
             let v = angle_vec(self.rng.range(0.0, 6.28)) * self.rng.range(speed * 0.3, speed);
             self.particles.push(Particle { pos, vel: v, life: self.rng.range(0.25, 0.7), size: self.rng.range(2.0, 5.0), color });
         }
@@ -299,9 +331,10 @@ impl Game {
             PropKind::Crate | PropKind::Dumpster => { let loot = self.roll_loot(Source::Trash); self.drops.push(Drop { pos: at, loot, life: 60.0 }); }
             _ => {}
         }
-        if by_player {
-            self.crime(at, 6.0);
-            if let Some(Job { kind: JobKind::Smash(n), .. }) = &mut self.job { if kind == PropKind::Crate { *n = n.saturating_sub(1); } }
+        if by_player { self.crime(at, 6.0); }
+        // Crates count toward a smash job even when fire or NPCs break them.
+        if kind == PropKind::Crate && (by_player || at.distance(self.ppos()) < 800.0) {
+            if let Some(Job { kind: JobKind::Smash(n), .. }) = &mut self.job { *n = n.saturating_sub(1); }
         }
     }
 
@@ -316,10 +349,11 @@ impl Game {
                 return Loot::Weapon(pool[0]);
             }
         }
-        match self.rng.below(9) {
+        match self.rng.below(11) {
             0 => Loot::Item(Item::Scrap, 2), 1 => Loot::Item(Item::Cloth, 2), 2 => Loot::Item(Item::Nails, 3),
             3 => Loot::Item(Item::Bottle, 1), 4 => Loot::Item(Item::Fuel, 1), 5 => Loot::Item(Item::Painkillers, 1),
-            6 => Loot::Item(Item::Burger, 1), 7 => Loot::Item(Item::Ammo, 1), _ => Loot::Cash(5 + self.rng.below(30) as u32),
+            6 => Loot::Item(Item::Burger, 1), 7 => Loot::Item(Item::Ammo, 1), 8 => Loot::Cash(5 + self.rng.below(30) as u32),
+            9 => Loot::Item(Item::Scope, 1), _ => Loot::Item(Item::ExtMag, 1),
         }
     }
 
@@ -384,8 +418,9 @@ impl Game {
                     Kind::Maniac | Kind::Rioter => self.profile.rep[2] += 4,
                     _ => {}
                 }
-                if jobt { if let Some(Job { kind: JobKind::Fight(n), .. }) = &mut self.job { *n = n.saturating_sub(1); } }
             }
+            // A job target counts no matter who lands the killing blow.
+            if jobt { if let Some(Job { kind: JobKind::Fight(n), .. }) = &mut self.job { *n = n.saturating_sub(1); } }
             let w = self.actors[idx].weapon;
             if w != 0 && self.rng.below(3) == 0 { self.drops.push(Drop { pos, loot: Loot::Weapon(w), life: 45.0 }); }
             if kind == Kind::Maniac { self.drops.push(Drop { pos, loot: Loot::Weapon(weapon_id("Katana")), life: 60.0 }); }
@@ -425,11 +460,12 @@ impl Game {
         let w = &WEAPONS[wid];
         let (pos, id) = (self.actors[idx].pos, self.actors[idx].id);
         let player = idx == 0;
+        let mods = if player { self.profile.weapons.get(self.profile.equipped).map_or(0, |s| s.mods) } else { 0 };
         let a = &mut self.actors[idx];
         a.facing = dir.y.atan2(dir.x);
         a.cooldown = w.cooldown * if player { 1.0 } else { 1.8 };
         a.swing = w.cooldown.min(0.3);
-        let spread = w.spread * if player && self.profile.has_perk(2) { 0.5 } else { 1.0 };
+        let spread = w.spread * if player && self.profile.has_perk(2) { 0.5 } else { 1.0 } * if mods & 1 != 0 { 0.75 } else { 1.0 };
         let base = dir.y.atan2(dir.x);
         match w.class {
             Class::Melee => {
@@ -462,6 +498,9 @@ impl Game {
                     if p.hp > 0.0 && vec2(p.x, p.y).distance(pos + dir * reach * 0.7) < 22.0 { self.hurt_prop(i, dmg, player); }
                 }
                 for c in &mut self.cars { if c.pos.distance(pos + dir * reach) < 28.0 { c.hp -= dmg * 0.6; c.flash = 0.1; } }
+                // Door kick: a committed swing blows a door open instantly.
+                let dp = pos + dir * reach * 0.6;
+                if self.world.at(dp.x, dp.y) == Tile::Door { self.hurt_tile(dp, 999.0, player); self.shake = self.shake.max(5.0); }
                 if w.effect == Effect::Smoke && self.clouds.len() < 8 { self.clouds.push(Cloud { pos: pos + dir * 40.0, life: 1.5 }); }
             }
             Class::Gun | Class::Launcher => {
@@ -475,7 +514,29 @@ impl Game {
                 self.sounds.push(Sfx::Shot);
                 self.burst(pos + dir * 16.0, 0xffe070, 4, 80.0);
                 self.actors[idx].vel -= dir * 40.0;
-                if player { self.shake = self.shake.max(2.0 + w.damage * 0.03); if wid != weapon_id("Silenced Pistol") { self.crime(pos, 3.0); } }
+                if self.particles.len() < MAX_PARTICLES {
+                    let side = Vec2::from_angle(base + 1.5708);
+                    self.particles.push(Particle { pos: pos + dir * 10.0 + side * 5.0, vel: side * self.rng.range(50.0, 110.0), life: 0.5, size: 1.5, color: 0xd8c850 });
+                }
+                if player {
+                    self.shake = self.shake.max(2.0 + w.damage * 0.03);
+                    if wid != weapon_id("Silenced Pistol") { self.crime(pos, 3.0); }
+                    // Gunfire near a live event drags the law into the fight.
+                    if self.rng.below(5) == 0 {
+                        let ev = self.events.active.iter().map(|e| e.pos).find(|p| p.distance(pos) < 500.0);
+                        if let Some(ev) = ev {
+                            let criminal = self.actors.iter().skip(1).find(|a| a.event && a.pos.distance(ev) < 420.0
+                                && !matches!(a.kind, Kind::Civilian | Kind::Police | Kind::Swat)).map(|a| a.id);
+                            if let Some(cid) = criminal {
+                                let sp = ev + angle_vec(self.rng.range(0.0, 6.28)) * self.rng.range(70.0, 150.0);
+                                if let Some(nid) = self.spawn(Kind::Police, sp) {
+                                    if let Some(a) = self.actors.iter_mut().find(|a| a.id == nid) { a.target = Some(cid); a.think = 6.0; }
+                                    self.sounds.push(Sfx::Siren);
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Class::Thrown => {
                 let speed = w.range / 0.6;
@@ -517,8 +578,11 @@ impl Game {
     pub fn start_reload(&mut self) {
         let s = &self.profile.weapons[self.profile.equipped];
         let w = &WEAPONS[s.weapon];
-        if w.mag > 0 && s.mag < w.mag && self.reload <= 0.0 {
-            if self.profile.ammo == 0 { self.say("Out of ammo"); } else { self.reload = 1.1; }
+        if w.mag > 0 && s.mag < mag_cap(s) && self.reload <= 0.0 {
+            if self.profile.ammo == 0 { self.say("Out of ammo"); } else {
+                self.reload = 1.1;
+                tutorial::hint(self, tutorial::RELOAD, "HINT: Reload draws from your shared ammo pool.");
+            }
         }
     }
 
@@ -534,6 +598,18 @@ impl Game {
             Item::Protein => { self.train(STR, 14.0); self.stamina = 100.0; }
             Item::EnergyDrink => { self.stamina = 100.0; self.train(AGI, 4.0); }
             Item::Book => self.train(INT, 20.0),
+            Item::Scope | Item::ExtMag => {
+                let e = self.profile.equipped;
+                let cls = WEAPONS[self.profile.weapons[e].weapon].class;
+                if cls != Class::Gun && cls != Class::Launcher { self.say("Equip a firearm first"); return; }
+                let bit = if i == Item::Scope { 1u8 } else { 2u8 };
+                if self.profile.weapons[e].mods & bit != 0 { self.say("Already installed"); return; }
+                self.profile.weapons[e].mods |= bit;
+                if bit == 2 { let cap = mag_cap(&self.profile.weapons[e]); self.profile.weapons[e].mag = cap; }
+                self.profile.items[n] -= 1;
+                self.say(format!("Installed {}", ITEMS[n].1));
+                return;
+            }
             _ => return,
         }
         self.profile.items[n] -= 1;
@@ -646,7 +722,10 @@ impl Game {
             self.crime(p, 80.0); self.cars[i].occupied = false; }
         else if self.cars[i].kind == CarKind::Cruiser { self.crime(self.cars[i].pos, 90.0); }
         self.driving = Some(i);
+        self.actors[0].swing = 0.35;
+        self.burst(self.cars[i].pos, 0xcfc8b8, 5, 70.0);
         self.achieve(1);
+        tutorial::hint(self, tutorial::VEHICLE, "HINT: Gas, brake, drift. Repair and tuning need Scrap.");
         self.say(format!("Driving: {}", self.cars[i].kind.name()));
     }
 
@@ -845,11 +924,17 @@ impl Game {
             if self.cars[i].hp <= 0.0 && self.cars[i].hp > -9000.0 {
                 let at = self.cars[i].pos;
                 self.cars[i].hp = -10000.0;
+                let van = self.cars[i].kind == CarKind::Van && self.cars[i].event;
                 let was_driven = self.driving == Some(i);
                 if was_driven { self.driving = None; self.actors[0].pos = at; self.actors[0].hp -= 30.0; }
                 self.explode(at, 80.0, 95.0, u32::MAX);
                 self.ignite(at, 8.0);
                 self.drops.push(Drop { pos: at + vec2(20.0, 0.0), loot: Loot::Item(Item::Scrap, 4), life: 60.0 });
+                if van {
+                    let cash = 600 + self.rng.below(900) as u32;
+                    self.drops.push(Drop { pos: at - vec2(20.0, 0.0), loot: Loot::Cash(cash), life: 90.0 });
+                    self.say("The cash box split open!");
+                }
             }
         }
         if let Some(i) = self.driving {
@@ -919,6 +1004,11 @@ impl Game {
                     self.burst(b.pos, 0xffffff, 30, 260.0);
                     for a in self.actors.iter_mut().skip(1) { if a.pos.distance(b.pos) < 120.0 { a.stun = 3.0; a.target = None; } }
                     if w.effect == Effect::Emp { for c in &mut self.cars { if c.pos.distance(b.pos) < 140.0 { c.vel = Vec2::ZERO; } } }
+                    let pd = self.actors[0].pos.distance(b.pos);
+                    if pd < 220.0 {
+                        let peak = if w.effect == Effect::Flash { 1.0 } else { 0.5 };
+                        self.flash = self.flash.max(peak * (1.0 - pd / 260.0).max(0.25));
+                    }
                 }
                 _ => self.burst(b.pos, 0x9ad0b0, 6, 90.0),
             }
@@ -943,7 +1033,9 @@ impl Game {
         let want = self.stars() as usize * 2;
         let have = self.actors.iter().filter(|a| a.kind.lawful()).count();
         if have < want && self.rng.f() < dt * 0.6 {
-            if let Some(p) = self.random_point(380.0, 560.0) {
+            // Spawn outside the camera so nobody materialises on screen.
+            let vis = view_radius();
+            if let Some(p) = self.random_point(vis + 30.0, vis + 300.0) {
                 let kind = if self.stars() >= 4 { Kind::Swat } else { Kind::Police };
                 if let Some(id) = self.spawn(kind, p) {
                     if let Some(a) = self.actors.iter_mut().find(|a| a.id == id) { a.target = Some(PLAYER); a.think = 3.0; }
@@ -956,6 +1048,10 @@ impl Game {
     pub fn update(&mut self, c: &Controls, dt: f32) {
         self.time += dt;
         self.shake = (self.shake - 40.0 * dt).max(0.0);
+        self.flash = (self.flash - dt * 2.5).max(0.0);
+        self.fps = if self.fps <= 0.0 { 60.0 } else { self.fps * 0.95 + (1.0 / dt.max(1e-4)) * 0.05 };
+        let qt = if self.fps < 50.0 { 0.55 } else if self.fps > 57.0 { 1.0 } else { self.quality };
+        self.quality += (qt - self.quality) * (dt * 1.5).min(1.0);
         for m in &mut self.messages { m.1 -= dt; }
         self.messages.retain(|m| m.1 > 0.0);
         if self.hitstop > 0.0 { self.hitstop -= dt; return; }
@@ -1019,7 +1115,8 @@ impl Game {
         if self.spawn_timer <= 0.0 {
             self.spawn_timer = 0.8;
             let ambient = self.actors.iter().filter(|a| !a.event).count();
-            if ambient < if self.night() { 20 } else { 28 } { self.spawn_ambient(420.0, 800.0); }
+            let want = ((if self.night() { 20 } else { 28 }) as f32 * (0.6 + 0.4 * self.quality)) as usize;
+            if ambient < want { self.spawn_ambient(420.0, 800.0); }
         }
         self.update_law(dt);
         self.update_job();
@@ -1027,6 +1124,15 @@ impl Game {
         events.update(self, dt);
         self.events = events;
 
+        // First visit to a district pays a small discovery bonus.
+        let d = district_at(ppos.x, ppos.y);
+        let bit = 1u32 << (d as u32);
+        if self.profile.visited & bit == 0 {
+            self.profile.visited |= bit;
+            self.profile.cash += 25;
+            self.say(format!("Discovered: {}", d.name()));
+            self.sounds.push(Sfx::Level);
+        }
         self.profile.pos = (self.actors[0].pos.x, self.actors[0].pos.y);
         self.profile.hp = self.actors[0].hp;
     }
@@ -1042,6 +1148,7 @@ impl Game {
         }
         self.sneaking = c.sneak;
         self.dodge -= dt;
+        self.vault_cd -= dt;
         self.combo_timer -= dt;
         if self.combo_timer <= 0.0 { self.combo = 0; }
         self.dirt = (self.dirt - dt * (0.005 + self.rain * 0.08)).max(0.0);
@@ -1049,7 +1156,7 @@ impl Game {
             self.reload -= dt;
             if self.reload <= 0.0 {
                 let s = &mut self.profile.weapons[self.profile.equipped];
-                let need = (WEAPONS[s.weapon].mag.saturating_sub(s.mag) as u32).min(self.profile.ammo);
+                let need = (mag_cap(s).saturating_sub(s.mag) as u32).min(self.profile.ammo);
                 s.mag += need as u16;
                 self.profile.ammo -= need;
             }
@@ -1068,12 +1175,35 @@ impl Game {
         let m = c.movement.clamp_length_max(1.0);
         let load = if self.profile.weight() > self.profile.capacity() { 0.5 } else { 1.0 };
         let speed = (150.0 + 14.0 * self.profile.stats.bonus(AGI)).min(330.0) * load * if self.sneaking { 0.5 } else { 1.0 };
+        // Hop over low fences instead of getting stuck against them.
+        if m.length() > 0.1 && self.vault_cd <= 0.0 && self.actors[0].stun <= 0.0 {
+            let p = self.ppos();
+            let ahead = p + m * 30.0;
+            if self.world.at(ahead.x, ahead.y) == Tile::Fence {
+                let beyond = p + m * 64.0;
+                if !self.world.blocked(beyond.x, beyond.y, 8.0) {
+                    self.actors[0].pos = beyond;
+                    self.actors[0].vel = Vec2::ZERO;
+                    self.vault_cd = 0.6;
+                    self.burst(beyond, 0xbfb8a8, 5, 60.0);
+                }
+            }
+        }
         if m.length() > 0.1 && self.actors[0].stun <= 0.0 {
             let a = &mut self.actors[0];
             a.vel += m * speed * dt * 10.0;
             a.walk += dt * speed * 0.09 * m.length();
             if c.aim.is_none() && a.swing <= 0.0 { a.facing = m.y.atan2(m.x); }
             if self.sneaking { self.train(STL, dt * 0.3); } else { self.train(AGI, dt * 0.15); }
+        }
+        // Foot dust while running.
+        self.step_fx -= dt;
+        if self.step_fx <= 0.0 && m.length() > 0.1 && !self.sneaking && self.actors[0].vel.length() > 80.0 {
+            self.step_fx = 0.15;
+            if self.particles.len() < MAX_PARTICLES {
+                let p = self.ppos();
+                self.particles.push(Particle { pos: p + vec2(self.rng.range(-3.0, 3.0), 5.0), vel: vec2(0.0, -10.0), life: 0.3, size: 2.5, color: 0x9a9080 });
+            }
         }
         if c.dodge && self.stamina >= 25.0 && self.dodge <= -0.2 {
             self.stamina -= 25.0;
@@ -1082,9 +1212,11 @@ impl Game {
             self.actors[0].vel = d * 520.0;
             let p = self.ppos();
             self.burst(p, 0xcfc8b8, 8, 70.0);
+            tutorial::hint(self, tutorial::DODGE, "HINT: Dodge burns stamina but grants brief invincibility.");
         }
-        if let Some(a) = c.aim { self.actors[0].facing = a.y.atan2(a.x); }
+        if let Some(a) = c.aim { self.actors[0].facing = a.y.atan2(a.x); tutorial::hint(self, tutorial::AIM, "HINT: Hold the right stick to aim, release to attack."); }
         if let Some(d) = c.fire { if !(WEAPONS[self.profile.weapons[self.profile.equipped].weapon].effect == Effect::Remote && self.detonate()) { self.player_attack(d); } }
+        if c.fire.is_some() { tutorial::hint(self, tutorial::FIRE, "HINT: Witnesses raise your Heat — lay low to cool off."); }
         if c.melee && self.actors[0].cooldown <= 0.0 {
             // The melee button uses a melee weapon if one is equipped, otherwise fists.
             let w = self.profile.weapons[self.profile.equipped].weapon;
@@ -1110,7 +1242,12 @@ impl Game {
                 }
             }
         }
-        if c.action { if let Some(ctx) = self.context() { self.interact(ctx); } }
+        if c.action {
+            if let Some(ctx) = self.context() {
+                tutorial::hint(self, tutorial::INTERACT, "HINT: The context button appears only near usable things.");
+                self.interact(ctx);
+            }
+        }
     }
 
     fn aim_assist(&self, range: f32) -> Vec2 {
@@ -1129,7 +1266,8 @@ impl Game {
         self.profile.cash -= self.profile.cash / 5;
         self.fires.clear();
         self.actors.truncate(1);
-        self.say("Patched up. The hospital took 20% of your cash.");
+        self.job = None;
+        self.say("Patched up. The hospital took 20% of your cash. Any active job was dropped.");
     }
 
     pub fn start_job(&mut self) {
@@ -1153,6 +1291,7 @@ impl Game {
             _ => { self.say("Job: smash 3 crates (try the docks)"); JobKind::Smash(3) }
         };
         self.job = Some(Job { kind, reward });
+        tutorial::hint(self, tutorial::JOB, "HINT: Finish jobs for cash, reputation and Charisma.");
     }
 
     fn update_job(&mut self) {

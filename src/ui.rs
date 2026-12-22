@@ -126,6 +126,9 @@ pub fn hud(g: &mut Game, input: &Input, sticks: &mut Sticks, ic: &Icons, c: &mut
     let line = format!("${}  LV {}  {:02}:{:02}  {}", g.profile.cash, g.profile.level(), g.profile.clock as u32, (g.profile.clock.fract() * 60.0) as u32, d.name());
     draw_text(&line, 20.0 * s + 1.0, 133.0 * s + 1.0, 24.0 * s, BLACK);
     draw_text(&line, 20.0 * s, 133.0 * s, 24.0 * s, WHITE);
+    // Tap the info line to toggle the FPS readout (shown under the minimap).
+    if input.tapped(Rect::new(20.0 * s, 128.0 * s, 440.0 * s, 30.0 * s)) { g.show_fps = !g.show_fps; }
+    if g.show_fps { draw_text(&format!("{:3} FPS", g.fps), sw - 104.0 * s, 200.0 * s, 24.0 * s, hex(0x9fc0d8)); }
     let mut y = 162.0 * s;
     if let Some(j) = &g.job {
         let t = match j.kind { JobKind::Fight(n) => format!("JOB: thugs left {n}"), JobKind::Deliver(to) => format!("JOB: deliver ({} m)", (g.ppos().distance(to) / 16.0) as u32), JobKind::Smash(n) => format!("JOB: crates left {n}") };

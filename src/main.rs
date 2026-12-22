@@ -7,6 +7,7 @@ mod model;
 mod render;
 mod screens;
 mod sprite_data;
+mod tiles_data;
 mod prop_sprite_data;
 mod sprites;
 mod tutorial;

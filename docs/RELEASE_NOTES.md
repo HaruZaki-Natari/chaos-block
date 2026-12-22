@@ -1,3 +1,19 @@
+District-style pixel-art release: every surface has a home.
+
+- District tileset: walls, windows, doors, floors and ground are generated pixel-by-pixel with a distinct style per district (log cabin, brick pavilion, military concrete, cream stucco, glass tower, wood siding, corrugated metal, patched plywood, container ribs) — `tools/make_tiles.py`
+- Real punch animation: fists get a dedicated 4-phase jab in four directions; they no longer reuse the bat-swing frames
+- Audio rework: music plays only on front-end screens at low volume; gameplay audio is a district ambient loop (nature / city / industrial); SFX volume tamed
+- Menu portrait fits the panel without cropping; nearest-neighbour filtering keeps every sprite crisp
+- Version label v0.4 (menu and credits)
+
+**Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
+
+This build is signed with a one-off key unless signing secrets are configured. Uninstall an older build before installing a newer one (this removes saves).
+
+## History
+
+### v0.3
+
 Sprite-art release: the city comes alive.
 
 - Characters come from the reference sheets: frame-by-frame walk in 8 directions, attack swings, pickup/carry poses, idle breathing and a downed pose — male and female bases with colourable shirts (the creator's shirt colours drive the tint)
@@ -10,8 +26,6 @@ Sprite-art release: the city comes alive.
 **Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
 
 This build is signed with a one-off key unless signing secrets are configured. Uninstall an older build before installing a newer one (this removes saves).
-
-## History
 
 ### v0.2
 

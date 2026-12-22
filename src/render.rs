@@ -2,6 +2,7 @@
 use crate::data::*;
 use crate::game::*;
 use crate::model::Look;
+use crate::tiles_data::*;
 use crate::world::*;
 use macroquad::prelude::*;
 
@@ -102,43 +103,40 @@ fn tile(v: &View, g: &Game, tx: i32, ty: i32) {
     let t = g.world.get(tx, ty);
     let (x, y) = (tx as f32 * TILE, ty as f32 * TILE);
     let h = hash(tx, ty) >> 7;
-    let speck = |c: Color, f: f32| for k in 0..3 { let s = h >> (k * 5); v.rect(x + (s % 28) as f32, y + ((s >> 3) % 28) as f32, 2.0, 2.0, shade(c, f)); };
     let base = |c: u32| { let c = shade(hex(c), 0.96 + (h % 8) as f32 * 0.01); v.rect(x, y, TILE, TILE, c); c };
+    let p = v.pt(vec2(x, y)); // จอซ้ายบนของไทล์ (เผื่อ seam)
     match t {
-        Tile::Grass => { let c = base(0x5a9a46); speck(c, 1.25); }
+        Tile::Grass => { crate::sprites::tile(if h & 1 == 0 { T_GRASS } else { T_GRASS2 }, p, v.zoom); }
         Tile::Road => {
-            let c = base(0x3c404a); speck(c, 1.15);
+            crate::sprites::tile(T_ROAD, p, v.zoom);
             let (lx, ly) = (tx.rem_euclid(50), ty.rem_euclid(50));
             if (lx == 1 || lx == 25) && ty % 2 == 0 && !(ly < 4 || (24..28).contains(&ly)) { v.rect(x + 30.0, y + 4.0, 4.0, 20.0, hex(0xe8c850)); }
             if (ly == 1 || ly == 25) && tx % 2 == 0 && !(lx < 4 || (24..28).contains(&lx)) { v.rect(x + 4.0, y + 30.0, 20.0, 4.0, hex(0xe8c850)); }
         }
-        Tile::Sidewalk => { base(0xa8a49a); v.rect(x, y, TILE, 1.0, hex(0x88847c)); v.rect(x, y, 1.0, TILE, hex(0x88847c)); }
-        Tile::Concrete => { let c = base(0x8a8a88); speck(c, 0.85); }
-        Tile::Sand => { let c = base(0xb89a6a); speck(c, 0.8); }
-        Tile::Floor => { base(0xa87c52); for k in 0..4 { v.rect(x, y + k as f32 * 8.0, TILE, 1.0, hex(0x865e3c)); } }
+        Tile::Sidewalk => { crate::sprites::tile(T_SIDEWALK, p, v.zoom); }
+        Tile::Concrete => { crate::sprites::tile(T_CONCRETE, p, v.zoom); }
+        Tile::Sand => { crate::sprites::tile(T_SAND, p, v.zoom); }
+        Tile::Floor => {
+            // v0.4: พื้นในบ้านตามเขต — หรู/เมือง/ทหาร → กระเบื้อง, ที่อื่น → ไม้
+            let fancy = matches!(district_at(x, y), District::Rich | District::Downtown | District::Military);
+            crate::sprites::tile(if fancy { T_FLOOR_TILE } else { T_FLOOR_WOOD }, p, v.zoom);
+        }
         Tile::Water => { base(0x2f6fb0); let o = ((g.time * 1.5 + (h % 7) as f32).sin() * 4.0) + 8.0; v.rect(x + o, y + 8.0, 10.0, 2.0, hex(0x6fb0e0)); }
         Tile::Wall | Tile::Window | Tile::Door => {
-            let wall = hex(district_at(x, y).wall_color());
-            v.rect(x, y, TILE, TILE, shade(wall, 0.55));
-            v.rect(x, y, TILE, 20.0, wall);
-            v.rect(x, y, TILE, 3.0, shade(wall, 1.3));
-            if t == Tile::Window {
-                v.rect(x + 5.0, y + 5.0, 22.0, 20.0, hex(0x2a2e3a));
-                v.rect(x + 7.0, y + 7.0, 18.0, 16.0, if g.night() { hex(0xf8d870) } else { hex(0x8fd0f0) });
-                v.rect(x + 15.0, y + 7.0, 2.0, 16.0, hex(0x2a2e3a));
-            } else if t == Tile::Door {
-                v.rect(x + 4.0, y + 3.0, 24.0, 29.0, hex(0x6a4428));
-                v.rect(x + 22.0, y + 18.0, 3.0, 3.0, hex(0xf0c840));
-            } else {
-                for k in 0..3 { v.rect(x + ((k * 11 + (ty & 1) * 5) % 30) as f32, y + 5.0 + k as f32 * 6.0, 1.0, 6.0, shade(wall, 0.75)); }
+            // v0.4: ผนัง/หน้าต่าง/ประตูจาก tileset — คนละสไตล์ต่อเขต (district_at)
+            let d = district_at(x, y) as usize;
+            let sub = match t { Tile::Window => 1, Tile::Door => 2, _ => 0 };
+            crate::sprites::tile(T_WALL0 + d * 3 + sub, p, v.zoom);
+            if t == Tile::Window && g.night() {
+                v.rect(x + 7.0, y + 7.0, 17.0, 15.0, Color::new(0.97, 0.85, 0.44, 0.85));
             }
             let max = t.max_hp();
             if g.world.hp[ty as usize * W + tx as usize] < max * 0.6 { v.line(vec2(x + 6.0, y + 4.0), vec2(x + 18.0, y + 18.0), 1.5, BLACK); v.line(vec2(x + 18.0, y + 18.0), vec2(x + 12.0, y + 30.0), 1.5, BLACK); }
         }
-        Tile::Fence => { base(0x8a8a88); v.rect(x, y + 12.0, TILE, 3.0, hex(0x50545c)); for k in 0..4 { v.rect(x + 3.0 + k as f32 * 8.0, y + 6.0, 3.0, 20.0, hex(0x70767e)); } }
-        Tile::Rubble => { let c = base(0x6a625a); speck(c, 1.5); v.rect(x + (h % 20) as f32, y + ((h >> 4) % 20) as f32, 9.0, 6.0, hex(0x8a8078)); v.rect(x + ((h >> 8) % 24) as f32, y + ((h >> 2) % 24) as f32, 6.0, 5.0, hex(0x48423c)); }
+        Tile::Fence => { crate::sprites::tile(T_FENCE, p, v.zoom); }
+        Tile::Rubble => { crate::sprites::tile(T_RUBBLE, p, v.zoom); }
         Tile::Tree => {
-            base(0x5a9a46);
+            crate::sprites::tile(T_GRASS, p, v.zoom);
             v.circle(vec2(x + 18.0, y + 22.0), 13.0, Color::new(0.0, 0.0, 0.0, 0.3));
             // v0.3: ต้นไม้จากรีเฟอเรนซ์ (oak/palm/pine/street tree) — เลือกด้วย hash ไทล์
             let feet = v.pt(vec2(x + 16.0, y + 30.0));

@@ -47,7 +47,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .ci-cache
-          key: apk-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          key: apk-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}-${{ hashFiles('src/**') }}
+          restore-keys: |
+            apk-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
       - name: Build debug APK (branches & PRs)
         if: github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
         run: |
@@ -65,9 +67,10 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
-          sudo chown -R "$USER" target
+          sudo chown -R "$USER" .ci-cache target || true
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          SRC=$(find target/android-artifacts/release/apk -name '*.apk' | head -1)
+          SRC=$(find .ci-cache/target/android-artifacts/release/apk -name '*.apk' | head -1)
+          if [ -z "$SRC" ]; then echo "::error::release APK not found under .ci-cache/target"; exit 1; fi
           if [ -n "$KEYSTORE_B64" ]; then
             # Stable key from repository secrets, so later versions install as updates.
             echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
@@ -92,8 +95,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: chaos-block-debug-apk
-          path: target/android-artifacts/debug/apk/*.apk
+          path: .ci-cache/target/android-artifacts/debug/apk/*.apk
           if-no-files-found: warn
+          include-hidden-files: true
 
   smoke:
     needs: apk

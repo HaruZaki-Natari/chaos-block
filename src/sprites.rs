@@ -77,15 +77,14 @@ pub fn body(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     let tint = if pose.flash { Color::new(1.0, 0.45, 0.45, 1.0) } else { WHITE };
     CHAR_TEX.with(|t| {
         draw_texture_ex(
-            t.clone(),
-            o.x,
-            o.y - bob * u,
+            t,
+            o.x - cw / 2.0,
+            o.y - ch * crouch_s - bob * u,
             tint,
             DrawTextureParams {
                 source: Some(Rect::new(cx as f32, cy as f32, CHAR_FW as f32, CHAR_FH as f32)),
                 dest_size: Some(vec2(cw, ch * crouch_s)),
                 flip_x: flip,
-                offset: vec2(0.5, 1.0),
                 ..Default::default()
             },
         );
@@ -101,15 +100,15 @@ pub fn down(look: &Look, o: Vec2, u: f32) {
     let ch = CHAR_FH as f32 * u * CHAR_SCALE;
     CHAR_TEX.with(|t| {
         draw_texture_ex(
-            t.clone(),
-            o.x,
-            o.y,
+            t,
+            o.x - cw / 2.0,
+            o.y - ch,
             Color::new(1.0, 1.0, 1.0, 0.92),
             DrawTextureParams {
                 source: Some(Rect::new(cx as f32, cy as f32, CHAR_FW as f32, CHAR_FH as f32)),
                 dest_size: Some(vec2(cw, ch)),
                 rotation: std::f32::consts::FRAC_PI_2,
-                offset: vec2(0.5, 1.0),
+                pivot: Some(o),
                 ..Default::default()
             },
         );
@@ -141,15 +140,15 @@ pub fn draw_car(kind: CarKind, p: Vec2, heading: f32, len: f32, tint: Color) -> 
     let (dw, dh) = (src.w * scale, src.h * scale);
     PROPS_TEX.with(|t| {
         draw_texture_ex(
-            t.clone(),
-            p.x,
-            p.y,
+            t,
+            p.x - dw / 2.0,
+            p.y - dh / 2.0,
             tint,
             DrawTextureParams {
                 source: Some(src),
                 dest_size: Some(vec2(dw, dh)),
                 rotation: heading + std::f32::consts::FRAC_PI_2,
-                offset: vec2(0.5, 0.5),
+                pivot: Some(p),
                 ..Default::default()
             },
         );
@@ -167,14 +166,13 @@ pub fn draw_tree(seed: u32, feet: Vec2, zoom: f32) -> bool {
     let (dw, dh) = (src.w * scale, src.h * scale);
     PROPS_TEX.with(|t| {
         draw_texture_ex(
-            t.clone(),
-            feet.x,
-            feet.y,
+            t,
+            feet.x - dw / 2.0,
+            feet.y - dh,
             WHITE,
             DrawTextureParams {
                 source: Some(src),
                 dest_size: Some(vec2(dw, dh)),
-                offset: vec2(0.5, 1.0),
                 ..Default::default()
             },
         );
@@ -189,14 +187,13 @@ pub fn draw_prop(name: &str, center: Vec2, dest_h: f32, zoom: f32, tint: Color) 
     let (dw, dh) = (src.w * scale, src.h * scale);
     PROPS_TEX.with(|t| {
         draw_texture_ex(
-            t.clone(),
-            center.x,
-            center.y,
+            t,
+            center.x - dw / 2.0,
+            center.y - dh / 2.0,
             tint,
             DrawTextureParams {
                 source: Some(src),
                 dest_size: Some(vec2(dw, dh)),
-                offset: vec2(0.5, 0.5),
                 ..Default::default()
             },
         );

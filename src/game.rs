@@ -6,6 +6,7 @@ use crate::model::*;
 use crate::tutorial;
 use crate::world::*;
 use macroquad::math::{vec2, Vec2};
+#[cfg(not(test))]
 use macroquad::window::{screen_height, screen_width};
 
 pub const MAX_ACTORS: usize = 48;
@@ -172,6 +173,21 @@ fn angle_vec(a: f32) -> Vec2 { vec2(a.cos(), a.sin()) }
 fn mag_cap(s: &Slot) -> u16 {
     let base = WEAPONS[s.weapon].mag;
     base + if s.mods & 2 != 0 { base / 2 } else { 0 }
+}
+
+/// Distance past the camera edge where law spawns should appear.
+fn view_radius() -> f32 {
+    // Headless tests have no window; macroquad panics without one.
+    #[cfg(test)]
+    {
+        return 560.0;
+    }
+    #[cfg(not(test))]
+    {
+        let (sw, sh) = (screen_width(), screen_height());
+        let zoom = (sw.min(sh) / 420.0).max(0.6);
+        return (sw * sw + sh * sh).sqrt() * 0.5 / zoom + 60.0;
+    }
 }
 
 impl Game {
@@ -1018,9 +1034,7 @@ impl Game {
         let have = self.actors.iter().filter(|a| a.kind.lawful()).count();
         if have < want && self.rng.f() < dt * 0.6 {
             // Spawn outside the camera so nobody materialises on screen.
-            let (sw, sh) = (screen_width(), screen_height());
-            let zoom = (sw.min(sh) / 420.0).max(0.6);
-            let vis = (sw * sw + sh * sh).sqrt() * 0.5 / zoom + 60.0;
+            let vis = view_radius();
             if let Some(p) = self.random_point(vis + 30.0, vis + 300.0) {
                 let kind = if self.stars() >= 4 { Kind::Swat } else { Kind::Police };
                 if let Some(id) = self.spawn(kind, p) {

@@ -1,0 +1,28 @@
+[package]
+name = "chaos-block"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Top-down pixel-art action sandbox for Android"
+
+[dependencies]
+macroquad = { version = "0.4", features = ["audio"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"
+
+[package.metadata.android]
+package_name = "com.haru.chaosblock"
+label = "Chaos Block"
+version_name = "0.1.0"
+version_code = 1
+assets = "assets/"
+build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
+min_sdk_version = 21
+target_sdk_version = 33
+fullscreen = true
+
+[package.metadata.android.activity_attributes]
+"android:screenOrientation" = "fullSensor"

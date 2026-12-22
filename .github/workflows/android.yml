@@ -1,0 +1,81 @@
+name: Android build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate button PNGs
+        run: pip install pillow && python3 tools/make_buttons.py
+      - name: Install audio headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Run tests
+        run: cargo test
+
+  apk:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate button PNGs
+        run: pip install pillow && python3 tools/make_buttons.py
+      - name: Commit button PNGs
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git add assets/ui
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Add generated button PNGs"
+            git push
+          fi
+      - name: Build unsigned APK
+        run: docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk cargo quad-apk build --release --nosign
+      - name: Align and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          sudo chown -R "$USER" target
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          SRC=$(find target/android-artifacts/release/apk -name '*.apk' | head -1)
+          if [ -n "$KEYSTORE_B64" ]; then
+            # Stable key from repository secrets, so later versions install as updates.
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
+          else
+            echo "::warning::No signing secret set, using a one-off key"
+            KEYSTORE_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore /tmp/release.keystore -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" \
+              -alias chaosblock -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Chaos Block"
+          fi
+          export KEYSTORE_PASS
+          "$TOOLS/zipalign" -f -p 4 "$SRC" /tmp/aligned.apk
+          "$TOOLS/apksigner" sign --ks /tmp/release.keystore --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS \
+            --out chaos-block.apk /tmp/aligned.apk
+          "$TOOLS/apksigner" verify --verbose chaos-block.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chaos-block-apk
+          path: chaos-block.apk
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(sed -n 's/^version = "\(.*\)\.0"/\1/p' Cargo.toml | head -1)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; bump the version in Cargo.toml to publish a new one."
+          else
+            gh release create "$TAG" chaos-block.apk --target "$GITHUB_SHA" --title "Chaos Block $TAG" --notes-file docs/RELEASE_NOTES.md
+          fi

@@ -37,7 +37,7 @@ pub fn tile(idx: usize, p: Vec2, zoom: f32) {
     let d = (32.0 * zoom).ceil() + 1.0; // +1px ทับ seam
     TILES_TEX.with(|t| {
         draw_texture_ex(
-            *t,
+            t,
             p.x.floor(),
             p.y.floor(),
             WHITE,

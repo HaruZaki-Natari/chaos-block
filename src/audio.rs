@@ -1,10 +1,20 @@
 //! All sound effects and music are synthesised at start-up, so no audio files are needed.
-use macroquad::audio::{load_sound_from_bytes, play_sound, set_sound_volume, PlaySoundParams, Sound};
+//! v0.4: เสียงแวดล้อมตามเขตเมืองตอนเล่นเกม + ดนตรีเบา ๆ เฉพาะหน้าเมนู (ดัง → เบา)
+use crate::world::District;
+use macroquad::audio::{
+    load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound,
+};
 
 #[derive(Clone, Copy)]
 pub enum Sfx { Hit, Shot, Boom, Break, Pickup, Level, Click, Siren }
 
-pub struct Audio { sfx: Vec<Sound>, music: Sound, pub sound_on: bool, pub music_on: bool }
+pub struct Audio {
+    sfx: Vec<Sound>,
+    music: Sound,
+    ambients: Vec<Sound>,
+    pub sound_on: bool,
+    pub music_on: bool,
+}
 
 const RATE: u32 = 22050;
 
@@ -67,6 +77,50 @@ fn music() -> Vec<f32> {
     })
 }
 
+/// เสียง環境ตามเขต — 0 ธรรมชาติ (Wilds/Park), 1 เมือง (ที่เหลือ), 2 อุตสาหกรรม (Industrial/Docks)
+fn ambient(kind: usize) -> Vec<f32> {
+    match kind {
+        0 => synth(4.0, |t, n| {
+            // ลมเบา + นกร้องเป็นช่วง
+            let wind = n * 0.05 * (0.6 + 0.4 * (t * 0.7).sin());
+            let chirp = [0.7, 1.6, 2.9].iter().fold(0.0, |acc, &b| {
+                if t >= b && t < b + 0.18 {
+                    let u = (t - b) / 0.18;
+                    acc + ((t * (2400.0 + u * 900.0)).sin() * 0.10 * (1.0 - u))
+                } else { acc }
+            });
+            wind + chirp
+        }),
+        1 => synth(4.0, |t, n| {
+            // เสียงเมือง: มวลอากาศต่ำ + แตรเป็นช่วง
+            let rumble = n * 0.045 * (0.7 + 0.3 * (t * 1.3).sin());
+            let honk = if (t >= 1.2 && t < 1.45) || (t >= 3.1 && t < 3.3) {
+                square(t, 300.0) * 0.05
+            } else { 0.0 };
+            rumble + honk
+        }),
+        _ => synth(4.0, |t, n| {
+            // อุตสาหกรรม: หึ่งต่ำ + กระทุ้งโลหะ
+            let hum = (t * 70.0).sin() * 0.05;
+            let clank = [1.0, 2.6].iter().fold(0.0, |acc, &b| {
+                if t >= b && t < b + 0.12 {
+                    acc + n * 0.35 * (1.0 - (t - b) / 0.12)
+                } else { acc }
+            });
+            hum + clank
+        }),
+    }
+}
+
+/// เขต → ชนิด ambient (ตรงกับ district_at ใน world.rs)
+pub fn ambient_kind(d: District) -> usize {
+    match d {
+        District::Wilds | District::Park => 0,
+        District::Industrial | District::Docks => 2,
+        _ => 1,
+    }
+}
+
 impl Audio {
     pub async fn new() -> Option<Audio> {
         let mut sfx = Vec::new();
@@ -74,14 +128,30 @@ impl Audio {
             sfx.push(load_sound_from_bytes(&wav(&effect(s))).await.ok()?);
         }
         let music = load_sound_from_bytes(&wav(&music())).await.ok()?;
-        play_sound(&music, PlaySoundParams { looped: true, volume: 0.35 });
-        Some(Audio { sfx, music, sound_on: true, music_on: true })
+        // v0.4: ไม่ autoplay — ดนตรีเปิดเฉพาะหน้าเมนูผ่าน music(); ambient 3 แบบเล่นตอนเข้าเขต
+        let mut ambients = Vec::new();
+        for k in 0..3 {
+            ambients.push(load_sound_from_bytes(&wav(&ambient(k))).await.ok()?);
+        }
+        Some(Audio { sfx, music, ambients, sound_on: true, music_on: true })
     }
     pub fn play(&self, s: Sfx) {
-        if self.sound_on { play_sound(&self.sfx[s as usize], PlaySoundParams { looped: false, volume: 0.6 }); }
+        if self.sound_on { play_sound(&self.sfx[s as usize], PlaySoundParams { looped: false, volume: 0.5 }); }
     }
-    pub fn set_music(&mut self, on: bool) {
-        self.music_on = on;
-        set_sound_volume(&self.music, if on { 0.35 } else { 0.0 });
+    /// ตั้งค่า flag (เมนูตั้งค่า)
+    pub fn set_music(&mut self, on: bool) { self.music_on = on; }
+    /// เปิด/ปิดดนตรี (เบ๊า 0.12 — เฉพาะนอกโลกเกม)
+    pub fn music(&self, on: bool) {
+        stop_sound(&self.music);
+        if on && self.music_on {
+            play_sound(&self.music, PlaySoundParams { looped: true, volume: 0.12 });
+        }
+    }
+    /// ambient ตามเขต — `usize::MAX` = ปิดทั้งหมด (ตอนออกจากโลกเกม)
+    pub fn ambient(&self, kind: usize) {
+        for a in &self.ambients { stop_sound(a); }
+        if kind < self.ambients.len() {
+            play_sound(&self.ambients[kind], PlaySoundParams { looped: true, volume: 0.10 });
+        }
     }
 }

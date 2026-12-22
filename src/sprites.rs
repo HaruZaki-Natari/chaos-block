@@ -13,10 +13,41 @@ use crate::sprite_data::*;
 use macroquad::prelude::*;
 
 thread_local! {
-    static CHAR_TEX: Texture2D =
-        Texture2D::from_file_with_format(include_bytes!("../assets/characters.png"), None);
-    static PROPS_TEX: Texture2D =
-        Texture2D::from_file_with_format(include_bytes!("../assets/props.png"), None);
+    static CHAR_TEX: Texture2D = {
+        let t = Texture2D::from_file_with_format(include_bytes!("../assets/characters.png"), None);
+        t.set_filter(FilterMode::Nearest);   // v0.4: pixel-art ต้องคม ห้าม bilinear
+        t
+    };
+    static PROPS_TEX: Texture2D = {
+        let t = Texture2D::from_file_with_format(include_bytes!("../assets/props.png"), None);
+        t.set_filter(FilterMode::Nearest);
+        t
+    };
+    static TILES_TEX: Texture2D = {
+        let t = Texture2D::from_file_with_format(include_bytes!("../assets/tiles.png"), None);
+        t.set_filter(FilterMode::Nearest);
+        t
+    };
+}
+
+/// วาดไทล์จาก assets/tiles.png (ดู tools/make_tiles.py) — `p` = จอซ้ายบน, `zoom` = หน่วยจอ/หน่วยโลก
+pub fn tile(idx: usize, p: Vec2, zoom: f32) {
+    let (sx, sy) = crate::tiles_data::tile_cell(idx);
+    let src = Rect::new(sx as f32, sy as f32, 32.0, 32.0);
+    let d = (32.0 * zoom).ceil() + 1.0; // +1px ทับ seam
+    TILES_TEX.with(|t| {
+        draw_texture_ex(
+            *t,
+            p.x.floor(),
+            p.y.floor(),
+            WHITE,
+            DrawTextureParams {
+                source: Some(src),
+                dest_size: Some(vec2(d, d)),
+                ..Default::default()
+            },
+        );
+    });
 }
 
 /// สไปรต์ผู้ชาย/ผู้หญิง เลือกจากสไตล์ผม (Braids=5, Wolf Cut=3 โดยไม่มีเครา)
@@ -48,13 +79,20 @@ pub fn body(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     let variant = (look.col[S_TOP] as usize).min(CHAR_VARIANTS - 1);
     let (row, flip_dir) = snap_dir(pose.facing);
 
-    // เลือกแอนิเมชัน: ปล่อยหมัด (ไม่มีปืน) → attack | หิ้วของ (pack>50%) → carry
-    //             เดิน → walk 4 เฟรมตาม phase | ยืน → idle เฟรมแรกของทิศ
+    // เลือกแอนิเมชัน: ปล่อยหมัด (ไม่มีปืน) → PUNCH ชุดใหม่ (ไม่ใช้ ATK ของไม้เบสบอล)
+    //             หิ้วของ (pack>50%) → carry | เดิน → walk 4 เฟรมตาม phase | ยืน → idle
     let unarmed_swing = pose.swing > 0.0 && pose.weapon == 0;
     let carrying = pose.pack > 0.5;
+    let punch_base = match row {
+        F_WALK_N => F_PUNCH_N,
+        F_WALK_S => F_PUNCH_S,
+        F_WALK_E => F_PUNCH_E,
+        _ => F_PUNCH_SE,
+    };
     let frame = if unarmed_swing {
+        // swing .3→0 (windup) ถึง 0→3 (impact→recover) — 4 เฟรมต่อทิศ
         let t = (1.0 - (pose.swing / 0.3).min(1.0)).clamp(0.0, 0.99);
-        F_ATK + (t * 3.0) as usize
+        punch_base + ((t * 4.0) as usize).min(3)
     } else if carrying {
         F_PICK + 3
     } else if pose.walk > 0.0 {

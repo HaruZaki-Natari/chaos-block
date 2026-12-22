@@ -4,9 +4,9 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 
 ![Gameplay](docs/screenshots/play.png)
 
-| Menu (v0.3 build) | Character creator |
+| Menu (v0.4 build) | Character creator |
 |---|---|
-| ![Menu v0.3](docs/screenshots/v03.png) | ![Creator](docs/screenshots/creator.png) |
+| ![Menu v0.4](docs/screenshots/v04.png) | ![Creator](docs/screenshots/creator.png) |
 
 ## Play on Android
 
@@ -26,6 +26,13 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 | Info line (cash/LV/clock) | Tap to show or hide the FPS readout |
 
 Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for touch.
+
+## What is in v0.4
+
+- **District tileset:** every wall, window, door and ground tile is a generated pixel-art sprite styled per district — log cabins in the Wilds, brick in the Park, concrete in Military, glass towers Downtown, corrugated metal at the Industrial belt, container ribs at the Docks and so on (`tools/make_tiles.py`)
+- **Real punch animation:** unarmed attacks now play a dedicated 4-phase jab (windup, jab, impact, recover) in four directions instead of the bat swing; armed weapons keep their own per-weapon swings
+- **Audio rework:** music only on the front-end screens at low volume; in the world an ambient loop follows the district (nature, city or industrial), and sound-effect volume is tamed
+- **Menu polish:** the menu portrait fits its panel (no cropped head) and all sprites render with nearest-neighbour filtering for crisp pixels; version label reads v0.4
 
 ## What is in v0.3
 

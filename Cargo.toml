@@ -1,7 +1,7 @@
 [package]
 # No hyphen: the Android launcher loads lib<name>.so.
 name = "chaosblock"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 publish = false
 description = "Top-down pixel-art action sandbox for Android"
@@ -17,8 +17,8 @@ panic = "abort"
 [package.metadata.android]
 package_name = "com.haru.chaosblock"
 label = "Chaos Block"
-version_name = "0.3.0"
-version_code = 3
+version_name = "0.4.0"
+version_code = 4
 assets = "assets/"
 build_targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]
 min_sdk_version = 21

@@ -47,8 +47,10 @@ ANIM_PICK_CH = 84               #  cropสั้นลง กัน label F1/F2 
 
 # frame order in each row (23 frames)
 # 0-3 walk N, 4-7 walk S, 8-11 walk E, 12-15 walk SE, 16-18 attack, 19-22 pick
-ROW_LEN = 23
+ROW_LEN = 39
 F_WALK_N, F_WALK_S, F_WALK_E, F_WALK_SE, F_ATK, F_PICK = 0, 4, 8, 12, 16, 19
+# punch: 4 ทิศ (N,S,E,SE) x 4 เฟรม — ตรงกลาง/ขวาล่างของแถว (ท่าต่อยโดยเฉพาะ)
+F_PUNCH_N, F_PUNCH_S, F_PUNCH_E, F_PUNCH_SE = 23, 27, 31, 35
 
 
 def is_bg(px: np.ndarray) -> np.ndarray:
@@ -104,6 +106,71 @@ def cut(cell: np.ndarray, strip_shadow: bool = False) -> np.ndarray | None:
     return rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
+
+def skin_color(frame: np.ndarray) -> tuple:
+    """สีผิวจากช่วงหัว (warm pixels)"""
+    a = frame[..., 3]
+    ys, xs = np.nonzero(a)
+    if len(ys) == 0:
+        return (235, 195, 155)
+    top = ys.min()
+    band = frame[top: top + max(6, (ys.max() - top) // 4)]
+    m = band[..., 3] > 0
+    px = band[m]
+    cnt = Counter()
+    for r, g, b in px[:, :3]:
+        r, g, b = int(r), int(g), int(b)
+        if r > 150 and r > b + 25 and g > 90:
+            cnt[(r, g, b)] += 1
+    return cnt.most_common(1)[0][0] if cnt else (235, 195, 155)
+
+
+def _line(px: np.ndarray, a, b, th: int, color) -> None:
+    """เส้นหนา (midpoint) ลงบนสี — ไม่แตะ alpha (วาดทับเฟรมอยู่แล้ว)"""
+    x0, y0 = a
+    x1, y1 = b
+    n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+    for i in range(n):
+        t = i / max(1, n - 1)
+        cx, cy = int(round(x0 + (x1 - x0) * t)), int(round(y0 + (y1 - y0) * t))
+        for dy in range(-th, th + 1):
+            for dx in range(-th, th + 1):
+                if dx * dx + dy * dy <= th * th:
+                    yy, xx = cy + dy, cx + dx
+                    if 0 <= yy < px.shape[0] and 0 <= xx < px.shape[1]:
+                        px[yy, xx, :3] = color
+                        px[yy, xx, 3] = 255
+
+
+def punch_frame(body: np.ndarray, dv: tuple, phase: int, shirt: tuple, skin: tuple) -> np.ndarray:
+    """เพิ่มแขนต่อยลงบนเฟรมยืน — phase: 0 windup, 1 jab, 2 impact, 3 recover"""
+    img = body.copy()
+    h, w, _ = img.shape
+    ys, xs = np.nonzero(img[..., 3])
+    top, bot = ys.min(), ys.max()
+    cx = (xs.min() + xs.max()) // 2
+    sy = top + int((bot - top) * 0.32)          # ระดับไหล่
+    dx, dy = dv
+    px_, py_ = -dy, dx                           # ตั้งฉาก
+    reach = [6, 14, 16, 9][phase]
+    back = 3 if phase == 0 else 0
+    sh = (cx + px_ * 4 - dx * back, sy - dy * back)
+    fist = (sh[0] + dx * reach + px_, sh[1] + dy * reach + py_)
+    dark = (21, 18, 26)
+    # outline แล้วค่อยสี (ลำตัวสีเสื้อก่อน ปลายเป็นผิว + กำปั้น)
+    _line(img, sh, fist, 3, dark)
+    mid = (sh[0] + (fist[0] - sh[0]) * 0.55, sh[1] + (fist[1] - sh[1]) * 0.55)
+    _line(img, sh, mid, 2, shirt)
+    _line(img, mid, fist, 2, skin)
+    for oy in (-1, 0, 1, 2):
+        for ox in (-1, 0, 1, 2):
+            fx, fy = int(fist[0]) + ox, int(fist[1]) + oy
+            if 0 <= fy < h and 0 <= fx < w:
+                img[fy, fx, :3] = dark if (ox in (-1, 2) or oy in (-1, 2)) else skin
+                img[fy, fx, 3] = 255
+    return img
+
+
 def place(canvas: np.ndarray, img: np.ndarray, row: int, col: int) -> None:
     """วาง sprite ให้ feet ชิดล่าง กึ่งกลางแนวนอน"""
     h, w, _ = img.shape
@@ -117,7 +184,7 @@ def place(canvas: np.ndarray, img: np.ndarray, row: int, col: int) -> None:
     canvas[y0:y0 + h, x0:x0 + w] = img
 
 
-def grab(img: np.ndarray, x: int, y: int, cw: int, ch: int, strip: bool = False) -> np.ndarray | None:
+def grab(img: np.ndarray, x: int, y: int, cw: int, ch: int, strip: bool = True) -> np.ndarray | None:
     cell = img[y + INSET:y + ch - INSET, x + INSET:x + cw - INSET]
     if cell.shape[0] < 8 or cell.shape[1] < 8:
         return None
@@ -132,18 +199,23 @@ def shirt_color(frame: np.ndarray) -> tuple:
         return (120, 130, 130)
     top, bot = ys.min(), ys.max()
     left, right = xs.min(), xs.max()
-    band = frame[top + int((bot - top) * 0.50): top + int((bot - top) * 0.72),
+    band = frame[top + int((bot - top) * 0.34): top + int((bot - top) * 0.50),
                  left:right]
     mask = band[..., 3] > 0
     px = band[mask]
     cnt = Counter()
     for r, g, b in px[:, :3]:
-        mean = (int(r) + int(g) + int(b)) // 3
-        if 55 < mean < 210:                      # กัน outline ดำ/ไฮไลต์จ้า
-            cnt[(int(r), int(g), int(b))] += 1
+        r, g, b = int(r), int(g), int(b)
+        mean = (r + g + b) // 3
+        # เฉพาะสีเสื้อ: ไม่ใช่ผิว(warm) ไม่ดำ ไม่ขาวจ้า
+        if 55 < mean < 210 and not (r > b + 20 and r > g + 10) and (g >= r - 5 or b >= r - 5):
+            cnt[(r, g, b)] += 1
     if not cnt:
         return (120, 130, 130)
-    return cnt.most_common(1)[0][0]
+    c = cnt.most_common(1)[0][0] if cnt else (120, 130, 130)
+    if sum(c) / 3 < 90:
+        c = (109, 119, 120)   # band ดันไปติดผม/เงา → ค่าเสื้อจริงของชีตฝั่งหญิง
+    return c
 
 
 def retint(frame: np.ndarray, base: tuple, target_rgb: tuple) -> np.ndarray:
@@ -168,7 +240,7 @@ def main() -> int:
     src_dir = np.asarray(Image.open(DIRS).convert("RGB"))
 
     # ---- ตัดเฟรมต้นฉบับ (ยังไม่ tint) ------------------------------------
-    base: dict[str, list[np.ndarray]] = {g: [None] * ROW_LEN for g in GENDERS}  # type: ignore
+    base: dict[str, list[np.ndarray]] = {g: [None] * F_PUNCH_N for g in GENDERS}  # type: ignore (23 เดิม + ชก16 ต่อท้าย)
     for gi, g in enumerate(GENDERS):
         # walk N,S,E,SE จาก 03
         for di, row_y in enumerate(WALK_ROWS[g]):
@@ -190,6 +262,17 @@ def main() -> int:
             if f is None:
                 print(f"FAIL pick {g} f{k}"); return 1
             base[g][F_PICK + k] = f
+
+    # ---- ท่าชก (fists = ต่อยจริง ไม่ใช่ท่าไม้ตี) 4 ทิศ x 4 เฟรม -------------
+    PUNCH_DIRS = [(0, -1), (0, 1), (1, 0), (1, 1)]   # N, S, E, SE
+    for g in GENDERS:
+        shirt = shirt_color(base[g][F_WALK_S])
+        skin = skin_color(base[g][F_WALK_S])
+        for di, dv in enumerate(PUNCH_DIRS):
+            body0 = base[g][F_WALK_N + di * 4]        # เฟรมยืนของทิศนั้น
+            for ph in range(4):
+                base[g].append(punch_frame(body0, dv, ph, shirt, skin))
+    assert all(len(base[g]) == ROW_LEN for g in GENDERS)
 
     # ---- ตรวจ + รายงานขนาด ------------------------------------------------
     for g in GENDERS:
@@ -242,6 +325,10 @@ pub const F_WALK_E: usize = {F_WALK_E};
 pub const F_WALK_SE: usize = {F_WALK_SE};
 pub const F_ATK: usize = {F_ATK};
 pub const F_PICK: usize = {F_PICK};
+pub const F_PUNCH_N: usize = {F_PUNCH_N};
+pub const F_PUNCH_S: usize = {F_PUNCH_S};
+pub const F_PUNCH_E: usize = {F_PUNCH_E};
+pub const F_PUNCH_SE: usize = {F_PUNCH_SE};
 
 /// พิกเซลบน atlas ของ (gender0=M,1=F) + variant สีเสื้อ + ลำดับเฟรมในแถว
 pub fn char_cell(gender: usize, variant: usize, frame: usize) -> (u16, u16) {{

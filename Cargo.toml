@@ -26,3 +26,4 @@ fullscreen = true
 
 [package.metadata.android.activity_attributes]
 "android:screenOrientation" = "fullSensor"
+"android:exported" = "true"

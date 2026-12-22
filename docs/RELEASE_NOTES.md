@@ -1,3 +1,20 @@
+Sprite-art release: the city comes alive.
+
+- Characters come from the reference sheets: frame-by-frame walk in 8 directions, attack swings, pickup/carry poses, idle breathing and a downed pose — male and female bases with colourable shirts (the creator's shirt colours drive the tint)
+- All seven vehicle types drawn from the reference vehicle sheet, top-down and rotating with heading; wrecked cars darken, hit cars flash
+- Trees (oak, palm, pine, street tree) and street props (dumpster, bin, fire hydrant, traffic cone) use reference art with procedural fallbacks
+- Downed actors lie down with a rotated sprite; storefronts get flickering neon signs at night
+- The README front screenshot is captured live by the smoke test on every release (it opens the creator so the character art is visible)
+- Asset pipelines: `tools/make_characters.py` and `tools/make_vehicles.py` regenerate the atlases from `reference/`
+
+**Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
+
+This build is signed with a one-off key unless signing secrets are configured. Uninstall an older build before installing a newer one (this removes saves).
+
+## History
+
+### v0.2
+
 Big sandbox upgrade.
 
 - One-time hints teach aiming, combat, jobs, vehicles and weapon mods

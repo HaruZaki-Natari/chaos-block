@@ -12,6 +12,9 @@ adb shell pm list packages | grep -i haru
 adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG"
 adb shell am start -W -n "$PKG/.MainActivity" || exit 1
 sleep 25
+# แตะ CHARACTER CREATOR เพื่อให้ภาพ README โชว์สไปรต์ตัวละครใหม่ (พลาดเป็น PLAY ก็ยังเห็นโลกใหม่)
+adb shell input tap 160 348 || true
+sleep 4
 adb exec-out screencap -p > smoke/screen.png
 adb logcat -d > smoke/logcat.txt
 if ! adb shell pidof "$PKG"; then

@@ -89,6 +89,13 @@ jobs:
           target: google_apis
           arch: x86_64
           script: bash tools/smoke_test.sh
+      - name: Print the emulator screenshot
+        if: always()
+        run: |
+          [ -s smoke/screen.png ] || exit 0
+          pip install --quiet pillow
+          python3 -c "from PIL import Image; im=Image.open('smoke/screen.png').convert('RGB'); im.thumbnail((640,640)); im.save('smoke/small.jpg', quality=60)"
+          echo SCREEN_BEGIN; base64 -w 200 smoke/small.jpg; echo SCREEN_END
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,14 +1,10 @@
 [package]
-name = "chaos-block"
+# No hyphen: the Android launcher loads lib<name>.so.
+name = "chaosblock"
 version = "0.1.0"
 edition = "2021"
 publish = false
 description = "Top-down pixel-art action sandbox for Android"
-
-# The Android launcher loads lib<name>.so and expects a name without a hyphen.
-[[bin]]
-name = "chaosblock"
-path = "src/main.rs"
 
 [dependencies]
 macroquad = { version = "0.4", features = ["audio"] }

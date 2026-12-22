@@ -5,6 +5,11 @@ edition = "2021"
 publish = false
 description = "Top-down pixel-art action sandbox for Android"
 
+# The Android launcher loads lib<name>.so and expects a name without a hyphen.
+[[bin]]
+name = "chaosblock"
+path = "src/main.rs"
+
 [dependencies]
 macroquad = { version = "0.4", features = ["audio"] }
 

@@ -25,6 +25,7 @@ jobs:
           ./godot --headless --path . --import 2>&1 | tee import.log || true
           ./godot --headless --path . --quit 2>&1 | tee run.log || true
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|Failed to load scene|Cannot open file|SHADER ERROR" import.log run.log; then
+            echo "::error title=GodotCheck::$(grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|Failed to load scene|Cannot open file|SHADER ERROR' import.log run.log | head -6 | tr '\n' ' | ')"
             echo "GODOT CHECK FAILED"
             exit 1
           fi

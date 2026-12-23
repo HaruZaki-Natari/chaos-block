@@ -134,9 +134,9 @@ fn frame_of(pose: &Pose) -> (usize, bool) {
             crate::weapon_art::Family::Stab => {
                 return (p4(dir4(F_BLADE_N, F_BLADE_S, F_BLADE_E, F_BLADE_SE)), flip);
             }
-            // เหวี่ยงไม้ = bat 6 เฟรม — ต้นฉบับหันตะวันออก → กลับด้านเมื่อหันซ้าย
+            // เหวี่ยงไม้ = 4 เฟรม (ภาพ generate) — ต้นฉบับหันตะวันออก → กลับด้านเมื่อหันซ้าย
             crate::weapon_art::Family::Swing | crate::weapon_art::Family::Heavy => {
-                return (F_BAT + ((t * 6.0) as usize).min(5), left);
+                return (F_BAT + ((t * 4.0) as usize).min(3), left);
             }
             // ปืน = ท่าเล็งค้างในเฟรมถือ + แสงปากลำกล้องจากรันไทม์
             _ => {

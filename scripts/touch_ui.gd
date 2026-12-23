@@ -48,7 +48,7 @@ func _ready() -> void:
     act.offset_right = -40.0
     act.offset_bottom = -40.0
     act.pressed.connect(_on_act_down)
-    act.released.connect(_on_act_up)
+    act.button_up.connect(_on_act_up)   # Godot4: ไม่มี signal 'released' → ใช้ button_up
     add_child(act)
 
     # ---------- ปุ่ม MAP (ขวาล่าง ถัดจาก ACT) — ส่ง KEY_M เหมือนกดคีย์บอร์ด ----------

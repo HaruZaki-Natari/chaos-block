@@ -226,10 +226,19 @@ func _npcs() -> void:
     _npc("npc_cop", Vector2(1652, 812))
     _npc("npc_city", Vector2(620, 456))       # คนเมืองปกติ (ไม่ถืออาวุธ)
 
-func _npc(sheet_name: String, pos: Vector2) -> void:
+    # ---- ท่านั่ง/นอน (v0.8.6): ม้านั่งริมถนน, พื้นริมถนนสลัม, เตียงในบ้าน ----
+    _npc("npc_old_f", Vector2(1950, 474), {"pose": "sit_bench", "scale_k": 0.95})
+    _npc("npc_punk", Vector2(1746, 474), {"pose": "sit_floor"})
+    _npc("npc_city", Vector2(2401, 355), {"pose": "sleep", "z": -4})   # บนเตียง int_bedroom
+
+func _npc(sheet_name: String, pos: Vector2, opts: Dictionary = {}) -> void:
     var n := Npc.new()
     n.sheet = sheet_name
     n.position = pos
+    n.pose = str(opts.get("pose", ""))          # sit_bench | sit_floor | sleep
+    n.scale_k = float(opts.get("scale_k", 1.0)) # ส่วนสูงต่างกัน = ตัวไม่ซ้ำกัน
+    if opts.has("z"):
+        n.z_index = int(opts["z"])              # เช่น คนนอนบนเตียง = ใต้หลังคา แต่บนพื้นห้อง
     add_child(n)
 
 

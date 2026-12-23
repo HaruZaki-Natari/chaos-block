@@ -25,6 +25,7 @@ func _ready() -> void:
     prompt = "Talk"
     kind = "talk"
     super._ready()          # + group "usable"
+    add_to_group("animal")  # system2: ตกใจเมื่อผู้เล่นโจมตีใกล้ๆ
     home = position
     _configure()
     # เงานุ่มใต้สัตว์
@@ -185,6 +186,25 @@ func _physics_process(delta: float) -> void:
                     _vel = -_vel
             elif behavior == Beh.FLY:
                 _sprite.position.y = -absf(sin(_t * 7.0)) * 3.0   # กระพือเบาๆ
+
+
+func startle(pos: Vector2) -> void:
+    """system2: เสียงฟัน/ความวุ่นวายใกล้ๆ → สัตว์ตกใจ (สุนัขเห่าแทนหนี, ผีเสื้อไม่ตื่นตระหนก)"""
+    if _state != "idle":
+        return
+    var d := global_position.distance_to(pos)
+    match behavior:
+        Beh.BARK:
+            if d < 280.0 and _talk_cd <= 0.0:
+                _talk_cd = 2.2
+                _say(["WOOF!!", "*bark bark bark*", "Grrr—woof!"][randi() % 3])
+                _state = "excited"
+                _t = 0.0
+        Beh.FLIT:
+            pass                              # ผีเสื้อ: แค่ลอยถอยอ่อนโยน — ไม่ตื่นตระหนก
+        _:
+            if d < 175.0:
+                _start_flee()
 
 
 func _start_flee() -> void:

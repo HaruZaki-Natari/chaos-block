@@ -1,7 +1,7 @@
 //! v0.3 sprite layer — ตัวละคร/รถ/ต้นไม้/พรอป จาก reference sheets (ดู tools/make_*.py)
 //!
 //! ทุกอย่างวาดในพิกัดจอ (screen space) — ฝั่ง render.rs จะแปลง world→จอมาให้ก่อน
-//! texture โหลดแบบ sync (include_bytes + from_file_with_format) — ไม่ต้องพึ่ง assets dir
+//! texture = bytes ที่ preload ตอน start (tex_bytes) → from_file_with_format — ไม่ฝังรูปใน binary
 //!
 //! ทิศ (snap 8 ทิศจาก facing): ใช้4 ชุดจริง N/S/E/SE + mirror (E↔W, SE↔SW, NE/NW→N)
 use crate::data::*;
@@ -14,22 +14,26 @@ use macroquad::prelude::*;
 
 thread_local! {
     static CHAR_TEX: Texture2D = {
-        let t = Texture2D::from_file_with_format(include_bytes!("../assets/characters.png"), None);
+        let b = crate::tex_bytes::take("characters.png");
+        let t = Texture2D::from_file_with_format(&b, None);
         t.set_filter(FilterMode::Nearest);   // v0.4: pixel-art ต้องคม ห้าม bilinear
         t
     };
     static PORTRAIT_TEX: Texture2D = {
-        let t = Texture2D::from_file_with_format(include_bytes!("../assets/portraits.png"), None);
+        let b = crate::tex_bytes::take("portraits.png");
+        let t = Texture2D::from_file_with_format(&b, None);
         t.set_filter(FilterMode::Nearest);
         t
     };
     static PROPS_TEX: Texture2D = {
-        let t = Texture2D::from_file_with_format(include_bytes!("../assets/props.png"), None);
+        let b = crate::tex_bytes::take("props.png");
+        let t = Texture2D::from_file_with_format(&b, None);
         t.set_filter(FilterMode::Nearest);
         t
     };
     static TILES_TEX: Texture2D = {
-        let t = Texture2D::from_file_with_format(include_bytes!("../assets/tiles.png"), None);
+        let b = crate::tex_bytes::take("tiles.png");
+        let t = Texture2D::from_file_with_format(&b, None);
         t.set_filter(FilterMode::Nearest);
         t
     };

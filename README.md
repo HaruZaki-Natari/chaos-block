@@ -32,6 +32,7 @@ Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for tou
 - Every weapon is now **held by the character itself** — walk, idle and aim frames are AI-generated sheets anchored to one consistent character (Roblox/Minecraft-style weld, no floating arms anywhere); guns point where the body faces
 - Female sheets regenerated with a feminine figure, chained from one master for consistency across all directions
 - Standing still shows a proper feet-together pose in every direction instead of freezing mid-stride
+- Textures load from the packaged assets folder at startup instead of being embedded into every ABI binary — APK back to ~17MB instead of ~58MB
 - v0.6: full-body punch/blade/bat swings, maximum-size previews, tile detail pass
 
 ## What is in v0.6

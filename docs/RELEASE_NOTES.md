@@ -4,6 +4,7 @@
 - Female body proportions improved (feminine figure), all female sheets chained from a single master for cross-direction consistency
 - Feet-together standing pose in every direction — no more freezing in a mid-stride stance when you stop walking
 - Muzzle flash still fires at the baked hand position of the gun frames
+- Texture loading reworked: images load from the packaged assets folder at startup instead of being embedded into every ABI binary — APK shrinks from ~58MB back to ~17MB
 
 **Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
 

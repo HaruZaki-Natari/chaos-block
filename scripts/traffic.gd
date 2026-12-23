@@ -1,7 +1,7 @@
 class_name TrafficCar
 extends Node2D
 ## system3: รถวิ่งบนถนนหลัก (เลนบน=ไปซ้าย, เลนล่าง=ไปขวา) + แยกรถ (carjack)
-## ศิลปะรถเดิมจาก gen/car_*.png — ผู้เล่นกด SPACE ในเขต Jack → คนขับหนี (panic)
+## ศิลปะรถเดิมจาก gen/parts/car_*.png (v1.0.2: path เดิมชี้ gen/ ที่ไม่มีไฟล์ → รถหายเงียบๆ) — ผู้เล่นกด SPACE ในเขต Jack → คนขับหนี (panic)
 ## + wanted+1 → ผู้เล่นขับเองได้ด้วยลูกศร (ซ้าย/ขวาเร่ง, บน/ล่างเปลี่ยนเลน, SPACE ลงรถ)
 
 const MAX_SPEED := 150.0
@@ -12,7 +12,7 @@ const LANES: Array = [540.0, 700.0]    # [0]=เลนบน (วิ่งไป
 const ROAD_X0 := -560.0
 const ROAD_X1 := 3760.0
 
-var tex_path := "res://gen/car_sedan.png"
+var tex_path := "res://gen/parts/car_sedan.png"
 var lane := 0
 var dir := -1.0            # ทิศวิ่งอัตโนมัติ (ตรงกับเลน)
 var driving := false       # ผู้เล่นนั่งอยู่

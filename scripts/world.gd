@@ -33,7 +33,7 @@ func _surface(path: String, rect: Rect2, z: int = -10) -> void:
 func _ground() -> void:
     _surface("res://gen/tile_grass.png", Rect2(-600, -600, 4400, 3400))
     # ถนนสายหลัก (แนวนอน) + ถนนซอย (แนวตั้ง) = สี่แยก
-    _surface("res://gen/tile_asphalt.png", Rect2(-600, 480, 4400, 280))
+    _surface("res://gen/tile_asphalt_h.png", Rect2(-600, 480, 4400, 280))  # v1.0.2: ไทล์หมุนตามแนวถนน
     _surface("res://gen/tile_asphalt.png", Rect2(1360, -600, 280, 3400))
     # ฟุตบาท (เว้นช่องตรงทางแยก)
     _surface("res://gen/tile_sidewalk.png", Rect2(-600, 416, 1900, 64))
@@ -127,9 +127,9 @@ func _props() -> void:
     _dec("res://gen/parts/slum_barricade.png", 1300, 832, 74)
 
     # ---- รถจอดริมถนน (ท่า top-down จากเขต — ระบบวิ่งจริงตามมาในระบบ3) ----
-    _car("car_sedan", 520, 750, 104, false)
-    _car("car_taxi", 2210, 750, 104, false)
-    _car("car_van", 1130, 524, 110, true)
+    _car("res://gen/parts/car_sedan.png", 520, 750, 104, false)
+    _car("res://gen/parts/car_taxi.png", 2210, 750, 104, false)
+    _car("res://gen/parts/car_van.png", 1130, 524, 110, true)
 
     # ---- วัตถุใช้ได้ริมถนน (คิว1: ทุกของที่ควรใช้ได้ = ใช้ได้จริง) ----
     _usable(950, 438, 84, 84, "Shop", "shop")        # ตู้กด
@@ -252,11 +252,11 @@ func _npcs() -> void:
 ## ---------- system3: การจราจร — รถวิ่งบนถนนหลัก (ชนิดรถตามเขต) ----------
 func _traffic() -> void:
     # ครึ่งตะวันตก ( downtown/ร้าน ) = รถทันสมัย, ครึ่งตะวันออก (สลัม/ชานเมือง ) = เก่า/บรรทุก
-    _mk_traffic("res://gen/car_sedan.png", 400.0, 1)       # เลนล่าง → ไปขวา
-    _mk_traffic("res://gen/car_taxi.png", 1500.0, 1)
-    _mk_traffic("res://gen/car_jalopy.png", 2600.0, 1)
-    _mk_traffic("res://gen/car_sport.png", 900.0, 0)       # เลนบน → ไปซ้าย
-    _mk_traffic("res://gen/car_van.png", 3300.0, 0)
+    _mk_traffic("res://gen/parts/car_sedan.png", 400.0, 1)       # เลนล่าง → ไปขวา
+    _mk_traffic("res://gen/parts/car_taxi.png", 1500.0, 1)
+    _mk_traffic("res://gen/parts/car_jalopy.png", 2600.0, 1)
+    _mk_traffic("res://gen/parts/car_sport.png", 900.0, 0)       # เลนบน → ไปซ้าย
+    _mk_traffic("res://gen/parts/car_van.png", 3300.0, 0)
 
 
 func _mk_traffic(path: String, x: float, lane_i: int) -> void:

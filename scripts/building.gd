@@ -23,6 +23,16 @@ func _ready() -> void:
     var kw := w * k
     var kh := h * k
 
+    # เงายาวอาคารทอดลงพื้น (ทิศตะวันตกเฉียงใต้ — ให้มีมิติ)
+    var shadow := Polygon2D.new()
+    shadow.polygon = PackedVector2Array([
+        Vector2(-kw / 2.0, 0), Vector2(kw / 2.0, 0),
+        Vector2(kw / 2.0 + 64.0, 56.0), Vector2(-kw / 2.0 + 64.0, 56.0),
+    ])
+    shadow.color = Color(0, 0, 0, 0.15)
+    shadow.z_index = -9
+    add_child(shadow)
+
     # ห้องข้างใน (ใต้ exterior, z ต่ำกว่า — มองเห็นเมื่อ exterior จาง)
     if int_tex != null:
         var iv := Sprite2D.new()

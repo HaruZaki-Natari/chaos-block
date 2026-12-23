@@ -32,6 +32,14 @@ func _ready() -> void:
         var k := 62.0 / t0.get_height()
         _sprite.scale = Vector2(k, k)
         _sprite.offset = Vector2(-t0.get_width() / 2.0, -t0.get_height())
+    # เงานุ่มใต้เท้า (วาดก่อน sprite = อยู่ใต้)
+    var sh := Sprite2D.new()
+    sh.texture = load("res://gen/parts/shadow.png")
+    sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sh.position = Vector2(0, -2)
+    sh.scale = Vector2(0.75, 0.36)
+    sh.z_index = -1
+    add_child(sh)
     add_child(_sprite)
     # ร่างกายกันชน
     var cs := CollisionShape2D.new()

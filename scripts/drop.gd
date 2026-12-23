@@ -45,4 +45,9 @@ func _on_body(body: Node) -> void:
     if main != null:
         var txt := ("+$%d" % value) if kind == "money" else ("Picked up: " + kind.capitalize())
         main.call("show_notice", txt)
+    # ประกาย + ตัวเลขเด้งตอนเก็บ
+    var scene := get_tree().current_scene
+    Vfx.spawn(scene, global_position, "sparkle")
+    if kind == "money":
+        Vfx.spawn(scene, global_position, "text", {"text": "+$%d" % value})
     queue_free()

@@ -35,11 +35,11 @@ pub fn character(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     // A short lunge toward the target sells every attack.
     let lunge = if pose.swing > 0.0 { Vec2::from_angle(pose.facing) * (crate::weapon_art::progress(pose) * std::f32::consts::PI).sin() * 3.0 * u } else { Vec2::ZERO };
     let o = o + lunge;
-    let armed = !pose.portrait && pose.use_t <= 0.0 && !crate::weapon_art::full_body_swing(pose);
-    let behind = pose.facing.sin() < -0.4;
-    if armed && behind { crate::weapon_art::draw(look, pose, o, u); }
     crate::sprites::body(look, pose, o, u);
-    if armed && !behind { crate::weapon_art::draw(look, pose, o, u); }
+    // แสงปากลำกล้องตอนยิงปืน (อาวุธฝังในเฟรมตัวละคร — ไม่มีแขนลอย)
+    if pose.swing > 0.0 && crate::weapon_art::is_gun(pose) && crate::weapon_art::progress(pose) < 0.4 {
+        crate::weapon_art::gun_flash(o, u, pose.facing);
+    }
     // Headgear marks out police, guards and gang members.
     if look.opt[S_HAT] != 0 && !pose.portrait && pose.use_t <= 0.0 {
         let c = if pose.flash { WHITE } else { hex(SWATCHES[look.col[S_HAT] as usize]) };

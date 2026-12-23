@@ -62,7 +62,7 @@ pub fn is_female(look: &Look) -> bool {
 }
 
 /// Atlas pixel -> UI pixel. A standing character is 56 atlas px, about 40 units tall.
-const CHAR_SCALE: f32 = 0.80;   // v0.6: ตัวใหญ่ขึ้น (~45u ≈ 1.4 ไทล์) ให้พอกับแมพตามรีเฟอเรนซ์
+pub const CHAR_SCALE: f32 = 0.80;   // v0.6: ตัวใหญ่ขึ้น (~45u ≈ 1.4 ไทล์) ให้พอกับแมพตามรีเฟอเรนซ์
 
 /// สเกล u ให้พอดีพื้นที่ w×h — หน้าเมนู/creator/talk (ตัวใหญ่สุดไม่โดนครอป)
 /// `portrait` = ใช้ภาพ portrait (ด้านหน้า) แทนสไปรต์เต็มตัว
@@ -95,39 +95,66 @@ fn frame_of(pose: &Pose) -> (usize, bool) {
         let t = (1.0 - pose.use_t / 0.5).clamp(0.0, 0.99);
         return (F_PICK + (t * 4.0) as usize, left);
     }
+    // ทิศ 0..3 = N, S, E, SE สำหรับชุดเฟรม 4 ทิศ
+    let di = match row {
+        F_WALK_N => 0,
+        F_WALK_S => 1,
+        F_WALK_E => 2,
+        _ => 3,
+    };
+    let fam = crate::weapon_art::family(&WEAPONS[pose.weapon]);
+    // ชุดเดิน/ยืนถืออาวุธ — อาวุธฝังในมือตัวละครจริง (แบบ Roblox/Minecraft ไม่มีแขนลอย)
+    let held: Option<(usize, [usize; 4])> = match fam {
+        crate::weapon_art::Family::Swing | crate::weapon_art::Family::Heavy => Some((F_BAT_W, IDLE_BAT)),
+        crate::weapon_art::Family::Stab => Some((F_BLADE_W, IDLE_BLADE)),
+        crate::weapon_art::Family::Pistol
+        | crate::weapon_art::Family::Long
+        | crate::weapon_art::Family::Launcher
+        | crate::weapon_art::Family::Flame => Some((F_GUN_W, IDLE_GUN)),
+        _ => None,
+    };
     if pose.swing > 0.0 {
         let t = crate::weapon_art::progress(pose).min(0.99);
         let p4 = |base: usize| base + ((t * 4.0) as usize).min(3);
-        match crate::weapon_art::family(&WEAPONS[pose.weapon]) {
-            // ชก/ฟัน = เฟรมเต็มตัว 4 ทิศ (เรียงตาม snap — ไม่ต้องพลิก)
-            crate::weapon_art::Family::Fists => {
-                return (p4(match row {
-                    F_WALK_N => F_PUNCH_N,
-                    F_WALK_S => F_PUNCH_S,
-                    F_WALK_E => F_PUNCH_E,
-                    _ => F_PUNCH_SE,
-                }), flip);
+        let dir4 = |n: usize, s: usize, e: usize, se: usize| match row {
+            F_WALK_N => n,
+            F_WALK_S => s,
+            F_WALK_E => e,
+            _ => se,
+        };
+        match fam {
+            // ชก/ขว้างของ = เฟรมเต็มตัว 4 ทิศ (เรียงตาม snap — ไม่ต้องพลิก)
+            crate::weapon_art::Family::Fists | crate::weapon_art::Family::Throw => {
+                return (p4(dir4(F_PUNCH_N, F_PUNCH_S, F_PUNCH_E, F_PUNCH_SE)), flip);
             }
             crate::weapon_art::Family::Stab => {
-                return (p4(match row {
-                    F_WALK_N => F_BLADE_N,
-                    F_WALK_S => F_BLADE_S,
-                    F_WALK_E => F_BLADE_E,
-                    _ => F_BLADE_SE,
-                }), flip);
+                return (p4(dir4(F_BLADE_N, F_BLADE_S, F_BLADE_E, F_BLADE_SE)), flip);
             }
-            // เหวี่ยง (ไม้/ขวาน/ท่อ) = bat 6 เฟรม — ต้นฉบับหันตะวันออก → กลับด้านเมื่อหันซ้าย
+            // เหวี่ยงไม้ = bat 6 เฟรม — ต้นฉบับหันตะวันออก → กลับด้านเมื่อหันซ้าย
             crate::weapon_art::Family::Swing | crate::weapon_art::Family::Heavy => {
                 return (F_BAT + ((t * 6.0) as usize).min(5), left);
             }
-            _ => {} // ปืน/ขว้าง/ไฟ → แขน procedural เล็ง 360° ตามเดิม
+            // ปืน = ท่าเล็งค้างในเฟรมถือ + แสงปากลำกล้องจากรันไทม์
+            _ => {
+                if let Some((base, idle)) = held {
+                    return (base + di * 4 + idle[di], flip);
+                }
+            }
         }
+    }
+    if let Some((base, idle)) = held {
+        let f = if pose.walk > 0.0 {
+            base + di * 4 + ((pose.walk / std::f32::consts::FRAC_PI_2) as usize).rem_euclid(4)
+        } else {
+            base + di * 4 + idle[di]
+        };
+        return (f, flip);
     }
     if pose.walk > 0.0 {
         return (row + ((pose.walk / std::f32::consts::FRAC_PI_2) as usize).rem_euclid(4), flip);
     }
-    // standing still: the side view's second frame has the feet together
-    (if row == F_WALK_E { row + 1 } else { row }, flip)
+    // ยืนนิ่ง = เฟรมเท้าชิดของชุด (ไม่ค้างท่าก้าว) ทุกทิศ
+    (row + IDLE_PLAIN[di], flip)
 }
 
 /// The character body. `o` is the feet position, `u` the UI pixels per unit.

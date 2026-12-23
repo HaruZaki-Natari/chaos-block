@@ -1,0 +1,31 @@
+name: Godot check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.3-stable"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot (headless)
+        run: |
+          curl -sL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+          chmod +x godot
+      - name: Import project + run one frame (headless)
+        run: |
+          set -o pipefail
+          ./godot --headless --path . --import 2>&1 | tee import.log || true
+          ./godot --headless --path . --quit 2>&1 | tee run.log || true
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|Failed to load scene|Cannot open file" import.log run.log; then
+            echo "GODOT CHECK FAILED"
+            exit 1
+          fi
+          echo "GODOT CHECK PASS"

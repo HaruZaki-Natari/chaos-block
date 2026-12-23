@@ -7,8 +7,8 @@ echo "::notice::smoke stage=begin"
 python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
 adb install -r build/chaos-block.apk || { echo "::error::smoke: install failed"; exit 1; }
 echo "::notice::smoke stage=installed"
-adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp || { echo "::error::smoke: am start failed"; exit 1; }
-echo "::notice::smoke stage=started"
+AMOUT=$(adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp 2>&1) || { echo "::error::smoke: am start failed: $AMOUT"; exit 1; }
+echo "::notice::smoke amstart=$(echo "$AMOUT" | tr '\n' '~' | head -c 300)"
 sleep 8
 mkdir -p smoke
 for i in 1 2 3 4; do
@@ -26,7 +26,7 @@ for i in 1 2 3 4; do
   fi
   if [ "$rc" = "2" ] && [ "$i" = "1" ]; then
     echo "::notice::smoke pidof=$(adb shell pidof com.haruzaki.chaosblock 2>&1 | tr -d '\r' | head -c 60)"
-    echo "::error::smoke logcat=$(adb logcat -d 2>/dev/null | grep -E 'FATAL|Fatal signal|AndroidRuntime|godot|GodotApp|chromium' | tail -n 40 | tr '\n' '~' | head -c 1500)"
+    echo "::error::smoke logcat=$(adb logcat -d 2>/dev/null | grep -E 'chaosblock|FATAL|Fatal signal|tombstone|DEBUG' | tail -n 30 | tr '\n' '~' | head -c 2000)"
   fi
   echo "::notice::smoke stage=check$i rc=$rc"
   if [ "$rc" = "0" ]; then echo "::notice::smoke stage=PASS"; exit 0; fi

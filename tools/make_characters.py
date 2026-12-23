@@ -2,6 +2,7 @@
 """Cuts the characters out of the reference sheets.
 
 Writes assets/characters.png, assets/portraits.png and src/sprite_data.rs.
+v0.6: appends full-body punch and blade frames (4 dirs x 4 phases each).
 Needs: pillow numpy scipy opencv-python-headless (the outputs are committed, CI does not run this).
 """
 import os
@@ -108,6 +109,110 @@ def retint(img, female, target, band=(0.45, 0.80)):
     return Image.fromarray(a)
 
 
+def _line(px, a, b, th, color):
+    """เส้นหนา (midpoint) ลงบนสี — ไม่แตะ alpha (วาดทับเฟรมอยู่แล้ว)"""
+    x0, y0 = a
+    x1, y1 = b
+    n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+    for i in range(n):
+        t = i / max(1, n - 1)
+        cx, cy = int(round(x0 + (x1 - x0) * t)), int(round(y0 + (y1 - y0) * t))
+        for dy in range(-th, th + 1):
+            for dx in range(-th, th + 1):
+                if dx * dx + dy * dy <= th * th:
+                    yy, xx = cy + dy, cx + dx
+                    if 0 <= yy < px.shape[0] and 0 <= xx < px.shape[1]:
+                        px[yy, xx, :3] = color
+                        px[yy, xx, 3] = 255
+
+
+def sample_colors(body):
+    """(สีเสื้อ, สีผิว) จากเฟรมยืน — band torso ไม่ใช่ผิว/ผม (กันสีผิด)"""
+    a = body[..., 3]
+    ys, xs = np.nonzero(a)
+    top, bot = ys.min(), ys.max()
+    left, right = xs.min(), xs.max()
+    from collections import Counter
+    band = body[top + int((bot - top) * 0.34): top + int((bot - top) * 0.50), left:right]
+    cnt = Counter()
+    for r, g, b in band[band[..., 3] > 0][:, :3]:
+        r, g, b = int(r), int(g), int(b)
+        mean = (r + g + b) // 3
+        if 55 < mean < 210 and not (r > b + 20 and r > g + 10) and (g >= r - 5 or b >= r - 5):
+            cnt[(r, g, b)] += 1
+    shirt = cnt.most_common(1)[0][0] if cnt and cnt.most_common(1)[0][1] > 4 else (120, 130, 130)
+    if sum(shirt) / 3 < 90:
+        shirt = (109, 119, 120)
+    head = body[top: top + max(6, (bot - top) // 4)]
+    cnt2 = Counter()
+    for r, g, b in head[head[..., 3] > 0][:, :3]:
+        r, g, b = int(r), int(g), int(b)
+        if r > 150 and r > b + 25 and g > 90:
+            cnt2[(r, g, b)] += 1
+    skin = cnt2.most_common(1)[0][0] if cnt2 else (235, 195, 155)
+    return shirt, skin
+
+
+def punch_frame(body, dv, phase, shirt, skin):
+    """แขนต่อยลงบนเฟรมยืน — 0 windup, 1 jab, 2 impact, 3 recover (ทั้งตัว ไม่ใช่แขนลอย)"""
+    img = body.copy()
+    h, w, _ = img.shape
+    ys, xs = np.nonzero(img[..., 3])
+    top, bot = ys.min(), ys.max()
+    cx = (xs.min() + xs.max()) // 2
+    sy = top + int((bot - top) * 0.32)
+    dx, dy = dv
+    px_, py_ = -dy, dx
+    reach = [6, 14, 16, 9][phase]
+    back = 3 if phase == 0 else 0
+    sh = (cx + px_ * 4 - dx * back, sy - dy * back)
+    fist = (sh[0] + dx * reach + px_, sh[1] + dy * reach + py_)
+    dark = (21, 18, 26)
+    _line(img, sh, fist, 3, dark)
+    mid = (sh[0] + (fist[0] - sh[0]) * 0.55, sh[1] + (fist[1] - sh[1]) * 0.55)
+    _line(img, sh, mid, 2, shirt)
+    _line(img, mid, fist, 2, skin)
+    for oy in (-1, 0, 1, 2):
+        for ox in (-1, 0, 1, 2):
+            fx, fy = int(fist[0]) + ox, int(fist[1]) + oy
+            if 0 <= fy < h and 0 <= fx < w:
+                img[fy, fx, :3] = dark if (ox in (-1, 2) or oy in (-1, 2)) else skin
+                img[fy, fx, 3] = 255
+    return img
+
+
+def blade_frame(body, dv, phase, shirt, skin):
+    """แขนถือดาบ — 0 windup, 1 slash, 2 ฟันสุด, 3 recover (ฟีลต่างจากชก)"""
+    img = body.copy()
+    h, w, _ = img.shape
+    ys, xs = np.nonzero(img[..., 3])
+    top, bot = ys.min(), ys.max()
+    cx = (xs.min() + xs.max()) // 2
+    sy = top + int((bot - top) * 0.32)
+    dx, dy = dv
+    px_, py_ = -dy, dx
+    reach = [4, 11, 15, 7][phase]
+    back = 3 if phase == 0 else 0
+    sh = (cx + px_ * 4 - dx * back, sy - dy * back)
+    hand = (sh[0] + dx * reach + px_, sh[1] + dy * reach + py_)
+    dark = (21, 18, 26)
+    steel = (216, 222, 232)
+    _line(img, sh, hand, 3, dark)
+    mid = (sh[0] + (hand[0] - sh[0]) * 0.5, sh[1] + (hand[1] - sh[1]) * 0.5)
+    _line(img, sh, mid, 2, shirt)
+    _line(img, mid, hand, 2, skin)
+    bdir = [(-dx + px_ * 0.6, -dy + py_ * 0.6), (dx + px_ * 0.3, dy + py_ * 0.3),
+            (dx, dy), (dx * 0.4 + px_ * 0.5, dy * 0.4 + py_ * 0.5 + 0.7)][phase]
+    bl = 13 if phase in (1, 2) else 10
+    n = max(abs(bdir[0]), abs(bdir[1]), 1e-6)
+    tip = (hand[0] + bdir[0] / n * bl, hand[1] + bdir[1] / n * bl)
+    _line(img, hand, tip, 2, dark)
+    _line(img, hand, tip, 1, steel)
+    hilt = (hand[0] - bdir[0] / n * 3, hand[1] - bdir[1] / n * 3)
+    _line(img, hilt, hand, 1, (90, 70, 46))
+    return img
+
+
 def frames_for(anim, dirs, female):
     f = 1 if female else 0
     walk_y = [[112, 185, 258, 331], [434, 507, 581, 654]][f]
@@ -132,6 +237,18 @@ def frames_for(anim, dirs, female):
     k2 = STAND / np.median([grab(anim, x + 4, wy + 4, x + 90, wy + 88).height for x in xs])
     out += [place(scaled(grab(anim, x + 4, py + 4, x + 90, py + 88), k2), (0.85, 1.0)) for x in xs[:4]]
     out += [place(scaled(grab(anim, x + 3, sy + 3, x + 91, sy + 88, x == xs[3]), k2), (0.85, 1.0)) for x in xs]
+    # 29-44 punch, 45-60 blade: ท่าเต็มตัว 4 ทิศ x 4 เฟรม (ไม่ใช่แขนลอย)
+    assert len(out) == 29, len(out)
+    bodies = [np.array(out[i]) for i in (0, 4, 9, 12)]   # idle ของ N, S, E, SE
+    shirt, skin = sample_colors(bodies[1])
+    dirs4 = [(0, -1), (0, 1), (1, 0), (1, 1)]
+    for b, dv in zip(bodies, dirs4):
+        for ph in range(4):
+            out.append(Image.fromarray(punch_frame(b, dv, ph, shirt, skin)))
+    for b, dv in zip(bodies, dirs4):
+        for ph in range(4):
+            out.append(Image.fromarray(blade_frame(b, dv, ph, shirt, skin)))
+    assert len(out) == 61, len(out)
     return out
 
 
@@ -183,6 +300,14 @@ pub const F_ATK_S: usize = 17;
 pub const F_ATK_E: usize = 18;
 pub const F_PICK: usize = 19;
 pub const F_BAT: usize = 23;
+pub const F_PUNCH_N: usize = 29;
+pub const F_PUNCH_S: usize = 33;
+pub const F_PUNCH_E: usize = 37;
+pub const F_PUNCH_SE: usize = 41;
+pub const F_BLADE_N: usize = 45;
+pub const F_BLADE_S: usize = 49;
+pub const F_BLADE_E: usize = 53;
+pub const F_BLADE_SE: usize = 57;
 
 /// Atlas pixel of (gender 0=M 1=F, shirt variant, frame).
 pub fn char_cell(gender: usize, variant: usize, frame: usize) -> (u16, u16) {{
@@ -190,12 +315,6 @@ pub fn char_cell(gender: usize, variant: usize, frame: usize) -> (u16, u16) {{
     ((frame.min(CHAR_ROW_LEN - 1) as u16) * CHAR_FW, row * CHAR_FH)
 }}
 """)
-    prev = Image.new("RGBA", (15 * FW, 4 * FH), (60, 110, 60, 255))
-    for g in range(2):
-        for i, fr in enumerate(sets[g]):
-            prev.alpha_composite(retint(fr, g == 1, SWATCHES[13 if g == 0 else 7]), ((i % 15) * FW, (g * 2 + i // 15) * FH))
-    prev.resize((prev.width * 2, prev.height * 2), Image.NEAREST).save("/tmp/v/prev.png")
-    sheet.save("/tmp/v/portraits.png")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ pub const CHAR_FW: u16 = 80;
 pub const CHAR_FH: u16 = 72;
 pub const CHAR_BASE: u16 = 70;
 pub const CHAR_VARIANTS: usize = 14;
-pub const CHAR_ROW_LEN: usize = 29;
+pub const CHAR_ROW_LEN: usize = 61;
 pub const PORTRAIT_W: u16 = 102;
 pub const PORTRAIT_H: u16 = 239;
 
@@ -16,6 +16,14 @@ pub const F_ATK_S: usize = 17;
 pub const F_ATK_E: usize = 18;
 pub const F_PICK: usize = 19;
 pub const F_BAT: usize = 23;
+pub const F_PUNCH_N: usize = 29;
+pub const F_PUNCH_S: usize = 33;
+pub const F_PUNCH_E: usize = 37;
+pub const F_PUNCH_SE: usize = 41;
+pub const F_BLADE_N: usize = 45;
+pub const F_BLADE_S: usize = 49;
+pub const F_BLADE_E: usize = 53;
+pub const F_BLADE_SE: usize = 57;
 
 /// Atlas pixel of (gender 0=M 1=F, shirt variant, frame).
 pub fn char_cell(gender: usize, variant: usize, frame: usize) -> (u16, u16) {

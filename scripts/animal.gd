@@ -20,6 +20,10 @@ var _talk_cd := 0.0
 var _vel := Vector2.ZERO
 var _hidden_t := 0.0
 var _base_y := 0.0
+var _act := ""            # การขยับเล็กๆ ระหว่างยืน: peck | tilt | groom | sniff | lie | flutter
+var _act_t := 0.0
+var _act_next := 0.0
+var _base_sc := Vector2.ONE
 
 func _ready() -> void:
     prompt = "Talk"
@@ -63,6 +67,8 @@ func _ready() -> void:
     _bubble.visible = false
     activated.connect(_on_talk)
     _base_y = position.y
+    _base_sc = _sprite.scale if _sprite != null else Vector2.ONE
+    _act_next = randf_range(3.0, 8.0)
 
 
 func _configure() -> void:
@@ -149,6 +155,19 @@ func _physics_process(delta: float) -> void:
             return
 
     # idle + ตรวจผู้เล่นเข้าใกล้
+    # การขยับเล็กๆ เป็นระยะ (จิกกิน/เลียขน/หมอบหายใจ...) = สัตว์ดูมีชีวิต
+    if _act != "":
+        _act_t -= delta
+        _apply_act()
+        if _act_t <= 0.0:
+            _act = ""
+            if _sprite != null:
+                _sprite.rotation = 0.0
+                _sprite.scale = _base_sc
+    else:
+        _act_next -= delta
+        if _act_next <= 0.0:
+            _start_act()
     var player := get_tree().get_first_node_in_group("player")
     var dist := 99999.0
     if player != null:
@@ -196,6 +215,7 @@ func startle(pos: Vector2) -> void:
     match behavior:
         Beh.BARK:
             if d < 280.0 and _talk_cd <= 0.0:
+                _reset_act()
                 _talk_cd = 2.2
                 _say(["WOOF!!", "*bark bark bark*", "Grrr—woof!"][randi() % 3])
                 _state = "excited"
@@ -207,9 +227,60 @@ func startle(pos: Vector2) -> void:
                 _start_flee()
 
 
+func _start_act() -> void:
+    """เลือกท่าขยับตามสายพันธุ์ — ทุกตัวมีลูกเล่นตอนยืนนิ่ง"""
+    _act_next = randf_range(4.0, 9.0)
+    match behavior:
+        Beh.BARK:
+            _act = "lie"                     # สุนัขหมอบ + หายใจ
+        Beh.HOP:
+            _act = "peck"                    # ไก่จิกดิน
+        Beh.DART:
+            _act = "sniff"                   # หนูดมฟุดฟิด
+        Beh.RUN:
+            _act = "groom"                   # แมวเลียขน
+        Beh.FLY:
+            _act = "tilt" if species == "crow" else "peck"
+        Beh.FLIT:
+            _act = "flutter"                 # ผีเสื้อกระพือปีก
+        _:
+            _act = "peck"
+    _act_t = randf_range(0.9, 1.6)
+
+
+func _apply_act() -> void:
+    """แปลง _act เป็นการหมุน/ยืดสไปรต์ (ไม่แตะ position = ไม่ชนกับ bob/drift เดิม)"""
+    match _act:
+        "peck":
+            _sprite.rotation = maxf(sin(_t * 14.0), 0.0) * 0.55
+        "tilt":
+            _sprite.rotation = sin(_t * 6.0) * 0.28
+        "groom":
+            _sprite.rotation = sin(_t * 10.0) * 0.16
+            _sprite.scale = _base_sc * (1.0 + sin(_t * 10.0) * 0.03)
+        "sniff":
+            _sprite.scale = _base_sc * Vector2(1.0 + absf(sin(_t * 12.0)) * 0.07, 1.0)
+        "lie":
+            var b := 1.0 + sin(_t * 3.5) * 0.03
+            _sprite.scale = _base_sc * Vector2(1.10 * b, 0.80 * b)
+        "flutter":
+            _sprite.scale = _base_sc * Vector2(0.82 + absf(sin(_t * 18.0)) * 0.18, 1.0)
+        _:
+            pass
+
+
+func _reset_act() -> void:
+    """ล้างท่าขยับ — เรียกก่อนหนี/คุย จะได้ไม่หม้างค้าง"""
+    _act = ""
+    if _sprite != null:
+        _sprite.rotation = 0.0
+        _sprite.scale = _base_sc
+
+
 func _start_flee() -> void:
     if _state != "idle":
         return
+    _reset_act()
     _state = "flee"
     _t = 0.0
     Vfx.spawn(get_tree().current_scene, global_position, "poof")   # ฝุ่นตอนแตกตื่น
@@ -262,6 +333,7 @@ func _begin_gone(seconds: float) -> void:
 func _on_talk(_prop: UsableProp) -> void:
     if _talk_cd > 0.0 or _state == "gone" or _state == "flee":
         return
+    _reset_act()
     _talk_cd = 2.2
     _say(lines[randi() % lines.size()])
     _state = "excited"

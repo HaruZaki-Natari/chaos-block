@@ -25,6 +25,11 @@ var _react := ""          # "" | panic | suspicious | gossip | chase
 var _react_t := 0.0
 var _react_pos := Vector2.ZERO
 var _react_said := false
+var pose := ""            # "" | sit_bench | sit_floor | sleep (ท่านั่ง/นอน — ไม่เดินเล่น)
+var scale_k := 1.0        # ปรับส่วนสูง (เด็ก/ผู้ใหญ่/คนสูง — ให้ตัวไม่เท่ากัน)
+var _pose_sprite: Sprite2D = null
+var _pose_base := Vector2.ONE
+var _breathe_t := 0.0
 
 func _ready() -> void:
     add_to_group("npc")                   # ระบบพยานเรียกผ่าน group
@@ -51,13 +56,14 @@ func _ready() -> void:
     sh.z_index = -1
     add_child(sh)
     add_child(_sprite)
-    # ร่างกายกันชน
-    var cs := CollisionShape2D.new()
-    var rs := RectangleShape2D.new()
-    rs.size = Vector2(24, 32)
-    cs.shape = rs
-    cs.position = Vector2(0, 16)
-    add_child(cs)
+    # ร่างกายกันชน (ท่านั่ง/นอน = ไม่มีกันชน เดินผ่านได้ ไม่กีดขวางทาง)
+    if pose == "":
+        var cs := CollisionShape2D.new()
+        var rs := RectangleShape2D.new()
+        rs.size = Vector2(24, 32)
+        cs.shape = rs
+        cs.position = Vector2(0, 16)
+        add_child(cs)
     # ฟองคำพูด
     _bubble = Label.new()
     _bubble.position = Vector2(-60, -96)
@@ -86,7 +92,12 @@ func _ready() -> void:
     _target = position
     _wait = randf_range(1.0, 3.0)
     _emote_t = randf_range(6.0, 14.0)
-    _show_frame(1, 0)
+    if scale_k != 1.0:
+        scale = Vector2(scale_k, scale_k)     # ส่วนสูงต่างกัน = ตัวไม่ซ้ำกัน
+    if pose == "":
+        _show_frame(1, 0)
+    else:
+        _setup_pose()
 
 
 func _physics_process(delta: float) -> void:
@@ -95,6 +106,10 @@ func _physics_process(delta: float) -> void:
     # --- ปฏิกิริยาพยาน (system2) มาก่อนการเดินเล่นปกติ ---
     if _react != "":
         _react_step(delta)
+        return
+    # --- ท่านั่ง/นอน: อยู่นิ่ง หายใจเบาๆ (ไม่เดิน) ---
+    if pose != "":
+        _pose_step(delta)
         return
     # เดินไปเป้า
     if _wait <= 0.0:
@@ -124,6 +139,8 @@ func _physics_process(delta: float) -> void:
 ## ---------- ระบบพยาน: เห็นผู้เล่นโจมตี/ทำลายของ ----------
 func on_attack(pos: Vector2) -> void:
     """เรียกเมื่อผู้เล่นฟัน/ทำลายของ — ปฏิกิริยาตามระยะ + ตามเขต (มือเปล่าเสมอ)"""
+    if pose != "":
+        return                              # ท่านั่ง/นอน = ชิล ไม่รับรู้ (หลับก็หลับต่อ)
     if _react == "panic" or _react == "chase":
         return                              # กำลังหนี/ไล่อยู่ = ไม่ขัดจังหวะ
     var d := global_position.distance_to(pos)
@@ -231,6 +248,39 @@ func _walk_frames(delta: float) -> void:
         _step += delta * 5.5
         _show_frame(0 if velocity.y < 0.0 else 1, int(_step) % 2)
     _sprite.flip_h = not _facing_right
+
+
+## ---------- ท่านั่ง/นอน (v0.8.6): sprite นิ่ง + หายใจเบา + อีโมเป็นระยะ ----------
+func _setup_pose() -> void:
+    var path := "res://gen/parts/pose_%s.png" % pose
+    if not ResourceLoader.exists(path):
+        push_warning("missing pose: " + path)
+        return
+    var t := load(path) as Texture2D
+    _pose_sprite = Sprite2D.new()
+    _pose_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _pose_sprite.centered = false
+    # fit: ท่านั่ง = สูง ~50px, ท่านอน = กว้าง ~80px (นอนบนเตียง/ที่นอนให้พอดี)
+    var k := (80.0 / t.get_width()) if pose == "sleep" else (50.0 / t.get_height())
+    _pose_sprite.scale = Vector2(k, k)
+    _pose_sprite.offset = Vector2(-t.get_width() / 2.0, -t.get_height())
+    _pose_base = _pose_sprite.scale
+    add_child(_pose_sprite)
+
+
+func _pose_step(delta: float) -> void:
+    """ท่านั่ง/นอน: อยู่นิ่งสนิท + หายใจเบาๆ + อีโมเป็นระยะ"""
+    _breathe_t += delta
+    if _pose_sprite != null:
+        var b := 1.0 + sin(_breathe_t * 2.2) * 0.015
+        _pose_sprite.scale = _pose_base * Vector2(b, b)
+    _emote_t -= delta
+    if _emote_t <= 0.0:
+        _emote_t = randf_range(9.0, 16.0)
+        if pose == "sleep":
+            _say(["*zzz*", "*Zzzz*", "*soft snore*"][randi() % 3])
+        else:
+            _say(["*sigh*", "*looks around*", "*hums*"][randi() % 3])
 
 
 func _pick_spot() -> Vector2:

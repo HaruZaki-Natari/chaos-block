@@ -30,7 +30,7 @@ func _process(_delta: float) -> void:
         if au != null:
             prompt = "  [SPACE] " + str(au.get("prompt"))
         extra = "  HP %d  $%d%s" % [int(player.get("hp")), int(player.get("money")), prompt]
-    hint.text = "Chaos Block v0.8.5 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v0.8.6 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
 
 
 ## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
@@ -292,8 +292,8 @@ func _anim_test() -> void:
     var cop_placed := false
     for n in get_tree().get_nodes_in_group("npc"):
         var nn := n as Npc
-        if nn == null:
-            continue
+        if nn == null or nn.pose != "":
+            continue                           # ข้ามท่านั่ง/นอน (ห้ามขยับจากเตียง/ม้านั่ง)
         match nn.sheet:
             "npc_shop":
                 nn.position = Vector2(878, 458)
@@ -315,6 +315,8 @@ func _anim_test() -> void:
     var chase_npc: Npc = null
     for n in get_tree().get_nodes_in_group("npc"):
         var nn := n as Npc
+        if nn.pose != "":
+            continue                           # ท่านั่ง/นอนไม่ใช่พยาน
         if nn.sheet == "npc_shop":
             panic_npc = nn
         elif nn.sheet == "npc_city":
@@ -434,7 +436,36 @@ func _anim_test() -> void:
         _fail("minimap toggle back failed")
         return
 
-    var summary := "ANIM_TEST_PASS legs_amp=%.2f legs_prod=%.3f attack=%.2f idle=%.3f stride_sw=%d witness=ok animals=ok vfx=%d minimap=ok" % [amp, prod, max_diff, amax - amin, switches, nv]
+    # --- 11) ท่านั่ง/นอน3ท่า: sprite แสดงจริง + อยู่นิ่งไม่เดิน + หายใจขยับ ---
+    var posed: Array = []
+    for n in get_tree().get_nodes_in_group("npc"):
+        var pn := n as Npc
+        if pn != null and pn.pose != "":
+            posed.append(pn)
+    if posed.size() < 3:
+        _fail("expected 3 posed NPCs, got %d" % posed.size())
+        return
+    for pn2 in posed:
+        if pn2._pose_sprite == null or not pn2._pose_sprite.visible:
+            _fail("posed NPC missing pose sprite: " + pn2.sheet)
+            return
+    var still: Npc = posed[0]
+    var p0pos: Vector2 = still.position
+    var bmin: float = still._pose_sprite.scale.x
+    var bmax := bmin
+    for i in 60:                                # 1 วิ — ห้ามขยับ + หายใจต้องแกว่ง (min/max)
+        still._physics_process(1.0 / 60.0)
+        var sx: float = still._pose_sprite.scale.x
+        bmin = minf(bmin, sx)
+        bmax = maxf(bmax, sx)
+    if still.position.distance_to(p0pos) > 0.5:
+        _fail("posed NPC should not wander")
+        return
+    if bmax - bmin < 0.0005:
+        _fail("posed NPC not breathing: range=%.5f" % (bmax - bmin))
+        return
+
+    var summary := "ANIM_TEST_PASS legs_amp=%.2f legs_prod=%.3f attack=%.2f idle=%.3f stride_sw=%d witness=ok animals=ok vfx=%d minimap=ok poses=3 breathing=ok" % [amp, prod, max_diff, amax - amin, switches, nv]
     print(summary)
     get_tree().quit(0)
 

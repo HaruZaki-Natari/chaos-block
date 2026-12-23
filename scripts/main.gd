@@ -28,7 +28,7 @@ func _process(_delta: float) -> void:
         if au != null:
             prompt = "  [SPACE] " + str(au.get("prompt"))
         extra = "  HP %d  $%d%s" % [int(player.get("hp")), int(player.get("money")), prompt]
-    hint.text = "Chaos Block v0.8.2 - arrows move - SPACE use/attack%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v0.8.3 - arrows move - SPACE use/talk/attack%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
 
 
 ## ---------- ข้อความแจ้งเตือน ----------

@@ -5,10 +5,13 @@ extends Node2D
 const Building := preload("res://scripts/building.gd")
 
 func _ready() -> void:
+    y_sort_enabled = true                  # ให้ตัวละคร/ของในเมือง sort กับ player ได้
     _ground()
     _buildings()
     _trees()
     _props()
+    _npcs()
+    _animals()
 
 
 ## ---------- พื้น (TextureRect ซ้ำ texture = ไม่ต้องวาง tile เป็นแสน node) ----------
@@ -131,6 +134,46 @@ func _props() -> void:
     _usable(2080, 366, 128, 84, "Search", "loot")    # dumpster
     _usable(2850, 1004, 116, 84, "Search", "loot")   # กองกล่อง
     _usable(2760, 948, 104, 80, "Search", "loot")    # ลังไม้
+
+
+## ---------- NPC ตามเขต (มือเปล่าเสมอ — ตำรวจมีอาวุธเฉพาะตอนระบบ wanted) ----------
+func _npcs() -> void:
+    _npc("npc_slum_m", Vector2(1704, 458))    # หน้าบ้านสลัม
+    _npc("npc_slum_f", Vector2(1988, 452))
+    _npc("npc_shop", Vector2(878, 458))       # หน้าร้าน
+    _npc("npc_cop", Vector2(1352, 470))       # ตู้สี่แยก (มือเปล่า)
+    _npc("npc_cop", Vector2(1652, 812))
+    _npc("npc_city", Vector2(620, 456))       # คนเมืองปกติ (ไม่ถืออาวุธ)
+
+func _npc(sheet_name: String, pos: Vector2) -> void:
+    var n := Npc.new()
+    n.sheet = sheet_name
+    n.position = pos
+    add_child(n)
+
+
+## ---------- สัตว์ตามเขต + ลูกเล่นเฉพาะสายพันธุ์ ----------
+func _animals() -> void:
+    # เขตสลัม/ริมถังขยะ: หนู×2, แมว, ไก่
+    _animal("rat", Vector2(2130, 434))
+    _animal("rat", Vector2(2044, 448))
+    _animal("cat", Vector2(1644, 442))
+    _animal("chicken", Vector2(2545, 1012))
+    # ทั่วไป: นกพิราบฟุตบาท+สวน, นกกระจอกสวน, สุนัขหน้าร้าน, อีกาบนไฟถนน, ผีเสื้อสวน
+    _animal("pigeon", Vector2(762, 470))
+    _animal("pigeon", Vector2(1188, 466))
+    _animal("pigeon", Vector2(1054, 1142))
+    _animal("sparrow", Vector2(1306, 1214))
+    _animal("sparrow", Vector2(884, 1252))
+    _animal("dog", Vector2(1014, 466))
+    _animal("crow", Vector2(604, 322))        # ยืนบนหัวไฟถนน
+    _animal("butterfly", Vector2(1152, 1184))
+
+func _animal(species: String, pos: Vector2) -> void:
+    var a := Animal.new()
+    a.species = species
+    a.position = pos
+    add_child(a)
 
 
 ## รถจอด: sprite วางกึ่งกลางล่าง + StaticBody กันเดินชน

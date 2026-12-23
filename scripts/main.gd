@@ -36,6 +36,7 @@ func _process(_delta: float) -> void:
 ## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
 func _build_minimap() -> void:
     var mm := Minimap.new()
+    mm.name = "Minimap"                      # ตั้งชื่อชัดเจน — อย่าพึ่งชื่อจาก class_name
     $UI.add_child(mm)
 
 
@@ -413,6 +414,11 @@ func _anim_test() -> void:
 
     # --- 10) มินิแมพ: ติด UI, มีจุดผู้เล่น, ขยาย-หุบได้ ---
     var mm := get_node_or_null("UI/Minimap") as Minimap
+    if mm == null:
+        for c in $UI.get_children():         # เผื่อชื่อ node เพี้ยน — หาตามชนิด
+            if c is Minimap:
+                mm = c
+                break
     if mm == null:
         _fail("no Minimap under UI")
         return

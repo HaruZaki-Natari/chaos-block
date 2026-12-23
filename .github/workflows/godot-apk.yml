@@ -1,0 +1,79 @@
+name: Godot APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  godot-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Godot engine + export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-4.6-stable-android
+
+      - name: Install Godot 4.6 + export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/4.6.stable
+          curl -fsSL -o /tmp/godot.zip \
+            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot_bin
+          mv /tmp/godot_bin/Godot_v4.6-stable_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+          curl -fsSL -o /tmp/tpz.tpz \
+            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/export_templates.tpz
+          unzip -q /tmp/tpz.tpz -d /tmp/tpz
+          cp -r /tmp/tpz/templates/* ~/.local/share/godot/export_templates/4.6.stable/
+          rm -f /tmp/godot.zip /tmp/tpz.tpz
+
+      - name: Debug keystore
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -keyalg RSA -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -alias androiddebugkey -storepass android -keypass android \
+              -keysize 2048 -validity 10950 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Import project resources
+        run: |
+          ~/godot/godot --headless --import \
+            || timeout 240 ~/godot/godot --headless --editor --quit-after 120
+
+      - name: Export Android APK
+        run: |
+          set -e
+          mkdir -p build
+          ~/godot/godot --headless --export-release "Android" build/chaos-block.apk
+          ls -la build/
+          test -s build/chaos-block.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaos-block-android-apk
+          path: build/*.apk
+          if-no-files-found: error
+          retention-days: 30

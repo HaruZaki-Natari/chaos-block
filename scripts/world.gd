@@ -265,6 +265,7 @@ func _car(path: String, x: float, y: float, target_h: float, flip: bool) -> void
     var t := load(path) as Texture2D
     var body := StaticBody2D.new()
     body.position = Vector2(x, y)
+    body.add_to_group("car")               # มินิแมพแสดงตำแหน่งรถ
     # เงารถ
     var sh := Sprite2D.new()
     sh.texture = load("res://gen/parts/shadow.png")

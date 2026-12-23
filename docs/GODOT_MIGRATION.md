@@ -9,7 +9,7 @@
 | เฟส | เนื้อหา | สถานะ |
 |---|---|---|
 | P1 | skeleton: project + main scene + player เดิน + kamera + CI check | **รอบนี้** |
-| P2 | world: TileMap จาก tiles.png, props/furniture, 3/4 view, minimap | ถัดไป |
+| P2 | world: TileMap จาก tiles.png, props/furniture, 3/4 view, minimap | minimap ✅ v0.8.5 |
 | P3 | combat: weapon families, แอนิเมชัน (เดินสลับขาตาม feedback, swing, punch) | |
 | P4 | UI ทั้งหมด: title มีแอนิเมชัน, เมนู, dress-up, HUD, pause/map/shop/talk | |
 | P5 | ระบบ: inventory, events, save(JSON), audio zones, tutorial | |

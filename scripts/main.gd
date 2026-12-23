@@ -15,6 +15,7 @@ func _ready() -> void:
     _build_notice()
     _build_shop()
     _build_post()
+    _build_minimap()
     for p in get_tree().get_nodes_in_group("usable"):
         (p as UsableProp).activated.connect(_on_prop)
     if OS.get_environment("ANIM_TEST") == "1":
@@ -29,7 +30,13 @@ func _process(_delta: float) -> void:
         if au != null:
             prompt = "  [SPACE] " + str(au.get("prompt"))
         extra = "  HP %d  $%d%s" % [int(player.get("hp")), int(player.get("money")), prompt]
-    hint.text = "Chaos Block v0.8.4 - arrows move - SPACE use/talk/attack%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v0.8.5 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+
+
+## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
+func _build_minimap() -> void:
+    var mm := Minimap.new()
+    $UI.add_child(mm)
 
 
 ## ---------- Post FX: vignette + grade + grain (ทั้งจอ) ----------
@@ -166,7 +173,8 @@ func _fail(msg: String) -> void:
     get_tree().quit(1)
 
 func _anim_test() -> void:
-    """พิสูจน์ว่าแอนิเมชันถูก: (1) ขาA/B สวนทางกันจริงตอนเดิน (2) ท่าฟันขยับจริง"""
+    """พิสูจน์ว่าแอนิเมชัน/ระบบทุกอย่างขยับจริง: rigผู้เล่น(เดิน/ฟัน/หายใจ) · NPC A/B ·
+    ระบบพยาน ! ? 💬 · สัตว์(bob/หนี/เห่า/ผีเสื้อ) · ดรอปเด้ง · VFXทุกชนิด · มินิแมพ"""
     await get_tree().process_frame
     var player := get_node_or_null("Player") as Node
     if player == null:
@@ -220,5 +228,243 @@ func _anim_test() -> void:
         _fail("attack did not swing arm: max_diff=%.3f" % max_diff)
         return
 
-    print("ANIM_TEST_PASS legs_amp=%.2f legs_prod=%.3f attack swing=%.2f" % [amp, prod, max_diff])
+    # --- 3) ท่า idle: แขนหายใจเบาๆ ตลอด (ไม่แข็งค้าง) — เร่งเวลาเอง = ไม่ขึ้นกับ fps ---
+    rig.state = "idle"
+    rig.attack_t = -1.0
+    var amin := arm.rotation
+    var amax := arm.rotation
+    for i in 120:                                # phase +2.0s → arg ครอบ > π = รับประกันแกว่ง
+        rig._process(1.0 / 60.0)
+        var rr := arm.rotation
+        amin = minf(amin, rr)
+        amax = maxf(amax, rr)
+    if amax - amin < 0.01:
+        _fail("idle breathing not animating: range=%.4f" % (amax - amin))
+        return
+
+    # --- 4) ชีต NPC ทุกเขต: ครบ 4×2 เฟรม + A/B สวนทางจริง (IoU-diff ≥ 0.18 ทุกแถวเดิน) ---
+    for sname in ["npc_slum_m", "npc_slum_f", "npc_shop", "npc_cop", "npc_city"]:
+        for r in 3:                              # แถว 0-2 = back/front/side
+            var p0 := "res://gen/base/%s_r%dc0.png" % [sname, r]
+            var p1 := "res://gen/base/%s_r%dc1.png" % [sname, r]
+            if not ResourceLoader.exists(p0) or not ResourceLoader.exists(p1):
+                _fail("missing NPC cell: %s r%d" % [sname, r])
+                return
+            var dd := _ink_iou_diff(load(p0) as Texture2D, load(p1) as Texture2D)
+            if dd < 0.18:
+                _fail("%s r%d A/B stride diff too small: %.3f (need >=0.18)" % [sname, r, dd])
+                return
+
+    # --- 5) NPC สลับขาก้าว A/B จริงตอนเดิน (สลับไปมา >=4 ครั้ง ด้วย tick เอง120 ครั้ง) ---
+    var npcs := get_tree().get_nodes_in_group("npc")
+    if npcs.is_empty():
+        _fail("no NPC in group")
+        return
+    var walker := npcs[0] as Npc
+    if walker == null:
+        _fail("npcs[0] is not Npc")
+        return
+    walker._wait = 0.0
+    walker._emote_t = 9999.0
+    walker.wander_radius = 99999.0
+    walker._target = walker.position + Vector2(1000, 0)
+    var seen := {}
+    var switches := 0
+    var last_tex: Texture2D = null
+    for i in 120:                                # เร่งเวลาเอง (delta 0.05 ≈ ×3) = deterministic ทุก fps
+        walker._physics_process(0.05)
+        var tex: Texture2D = walker._sprite.texture
+        if tex != last_tex:
+            if last_tex != null:
+                switches += 1
+            seen[tex] = true
+            last_tex = tex
+    if seen.size() < 2:
+        _fail("NPC never toggled A/B frames while walking")
+        return
+    if switches < 4:
+        _fail("NPC stride toggled too few times: %d" % switches)
+        return
+
+    # --- 6) ระบบพยาน: หมัดเดียว = ! (ใกล้) + ? (กลาง) + ตำรวจวิ่งไล่ ! + 💬 เม้าท์ต่อ ---
+    # จัดตำแหน่งให้คงที่ก่อน (กันการเดินเล่นรบกวนระยะพยาน)
+    var cop_placed := false
+    for n in get_tree().get_nodes_in_group("npc"):
+        var nn := n as Npc
+        if nn == null:
+            continue
+        match nn.sheet:
+            "npc_shop":
+                nn.position = Vector2(878, 458)
+                nn._wait = 9999.0
+                nn.velocity = Vector2.ZERO
+            "npc_city":
+                nn.position = Vector2(620, 456)
+                nn._wait = 9999.0
+                nn.velocity = Vector2.ZERO
+            "npc_cop":
+                if not cop_placed:
+                    cop_placed = true
+                    nn.position = Vector2(1352, 470)
+                    nn._wait = 9999.0
+                    nn.velocity = Vector2.ZERO
+    get_tree().call_group("npc", "on_attack", Vector2(900, 460))
+    var panic_npc: Npc = null
+    var susp_npc: Npc = null
+    var chase_npc: Npc = null
+    for n in get_tree().get_nodes_in_group("npc"):
+        var nn := n as Npc
+        if nn.sheet == "npc_shop":
+            panic_npc = nn
+        elif nn.sheet == "npc_city":
+            susp_npc = nn
+        elif nn.sheet == "npc_cop" and chase_npc == null:
+            chase_npc = nn
+    if panic_npc == null or susp_npc == null or chase_npc == null:
+        _fail("witness NPCs missing (shop/city/cop)")
+        return
+    if panic_npc._react != "panic" or panic_npc._icon.text != "!":
+        _fail("near NPC should panic with !: react=%s icon=%s" % [panic_npc._react, panic_npc._icon.text])
+        return
+    if chase_npc._react != "chase" or chase_npc._icon.text != "!":
+        _fail("cop should chase with !: react=%s icon=%s" % [chase_npc._react, chase_npc._icon.text])
+        return
+    if susp_npc._react != "suspicious" or susp_npc._icon.text != "?":
+        _fail("far NPC should be suspicious with ?: react=%s icon=%s" % [susp_npc._react, susp_npc._icon.text])
+        return
+    # เร่งเวลา: สงสัยหมด → ต้องเปลี่ยนเป็น 💬 เม้าท์ต่อ (tick เอง = sync)
+    susp_npc._react_t = 0.01
+    susp_npc._physics_process(1.0 / 60.0)
+    susp_npc._physics_process(1.0 / 60.0)
+    if susp_npc._react != "gossip" or susp_npc._icon.text != "💬":
+        _fail("suspicious should end in gossip: react=%s icon=%s" % [susp_npc._react, susp_npc._icon.text])
+        return
+
+    # --- 7) สัตว์: ขยับตลอด (bob) + ตกใจหนี / สุนัขเห่า / ผีเสื้อไม่ตื่นตระหนก ---
+    var pig := Animal.new()
+    pig.species = "pigeon"
+    pig.position = Vector2(9000, 9000)
+    add_child(pig)
+    var y0: float = pig._sprite.position.y
+    var ydev := 0.0
+    for i in 40:                                 # 40 tick = 0.67s > 1 คาบกระพือ (0.45s)
+        pig._physics_process(1.0 / 60.0)
+        ydev = maxf(ydev, absf(pig._sprite.position.y - y0))
+    if ydev < 0.3:
+        _fail("pigeon bob not animating: dev=%.3f" % ydev)
+        pig.queue_free()
+        return
+    pig.startle(pig.global_position)
+    if pig._state != "flee":
+        _fail("pigeon should flee on startle: state=%s" % pig._state)
+        pig.queue_free()
+        return
+    pig.queue_free()
+    var dog := Animal.new()
+    dog.species = "dog"
+    dog.position = Vector2(9100, 9000)
+    add_child(dog)
+    dog.startle(dog.global_position)
+    if dog._state != "excited" or not dog._bubble.visible:
+        _fail("dog should bark (excited), not flee: state=%s" % dog._state)
+        dog.queue_free()
+        return
+    dog.queue_free()
+    var flit := Animal.new()
+    flit.species = "butterfly"
+    flit.position = Vector2(9200, 9000)
+    add_child(flit)
+    flit.startle(flit.global_position)
+    if flit._state == "flee":
+        _fail("butterfly should never panic")
+        flit.queue_free()
+        return
+    flit.queue_free()
+
+    # --- 8) ของดรอป: เด้งเบาๆ ตลอด (ของมีชีวิต) ---
+    var drop := Drop.new()
+    drop.position = Vector2(9300, 9000)
+    add_child(drop)
+    if drop._sprite == null:
+        _fail("drop has no sprite")
+        drop.queue_free()
+        return
+    var dy0: float = drop._sprite.position.y
+    var dydev := 0.0
+    for i in 40:                                 # 0.67s จาก t=0 → ถึงยอด sin เต็มๆ
+        drop._physics_process(1.0 / 60.0)
+        dydev = maxf(dydev, absf(drop._sprite.position.y - dy0))
+    if dydev < 0.5:
+        _fail("drop not bobbing: dev=%.3f" % dydev)
+        drop.queue_free()
+        return
+    drop.queue_free()
+
+    # --- 9) VFX ทุกชนิด spawn ได้ (poof/sparkle/arc/text/step) — _ready สร้าง sync ---
+    for k in ["poof", "sparkle", "arc", "text", "step"]:
+        Vfx.spawn(self, Vector2(9400, 9000), k, {"text": "T", "dir": 0.0})
+    var nv := 0
+    for c in get_children():
+        if c is Vfx:
+            nv += 1
+    if nv < 5:
+        _fail("vfx kinds missing: %d/5" % nv)
+        return
+
+    # --- 10) มินิแมพ: ติด UI, มีจุดผู้เล่น, ขยาย-หุบได้ ---
+    var mm := get_node_or_null("UI/Minimap") as Minimap
+    if mm == null:
+        _fail("no Minimap under UI")
+        return
+    if mm._player == null:
+        _fail("minimap lost player ref")
+        return
+    mm.toggle()
+    if not mm.expanded:
+        _fail("minimap toggle to expand failed")
+        return
+    mm.toggle()
+    if mm.expanded:
+        _fail("minimap toggle back failed")
+        return
+
+    var summary := "ANIM_TEST_PASS legs_amp=%.2f legs_prod=%.3f attack=%.2f idle=%.3f stride_sw=%d witness=ok animals=ok vfx=%d minimap=ok" % [amp, prod, max_diff, amax - amin, switches, nv]
+    print(summary)
     get_tree().quit(0)
+
+
+func _ink_iou_diff(a: Texture2D, b: Texture2D) -> float:
+    """ความต่าง A/B = 1 - IoU ของมาสก์หมึก (alpha>40) หลัง pad ให้เท่ากัน — ตรงกับ tools/slice_walk2"""
+    var ia := a.get_image()
+    var ib := b.get_image()
+    if ia == null or ib == null:
+        return 0.0
+    if ia.is_compressed():
+        ia.decompress()
+    if ib.is_compressed():
+        ib.decompress()
+    if ia.get_format() != Image.FORMAT_RGBA8:
+        ia.convert(Image.FORMAT_RGBA8)
+    if ib.get_format() != Image.FORMAT_RGBA8:
+        ib.convert(Image.FORMAT_RGBA8)
+    var wa := ia.get_width()
+    var wb := ib.get_width()
+    var ha := ia.get_height()
+    var hb := ib.get_height()
+    var da := ia.get_data()
+    var db := ib.get_data()
+    var inter := 0
+    var union := 0
+    for y in maxi(ha, hb):
+        var rowa := y * wa
+        var rowb := y * wb
+        for x in maxi(wa, wb):
+            var va := x < wa and y < ha and da[(rowa + x) * 4 + 3] > 40
+            var vb := x < wb and y < hb and db[(rowb + x) * 4 + 3] > 40
+            if va and vb:
+                inter += 1
+            if va or vb:
+                union += 1
+    if union == 0:
+        return 0.0
+    return 1.0 - float(inter) / float(union)

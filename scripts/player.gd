@@ -68,6 +68,9 @@ func _physics_process(_delta: float) -> void:
             # แถบหมัด/ฟันกวาดตามทิศ (สไตล์เกม)
             Vfx.spawn(get_tree().current_scene, global_position + Vector2(0, -4),
                 "arc", {"dir": 0.0 if facing_dir() >= 0.0 else PI})
+            # system2: เสียงโจมตี/ทำลายของ = NPC พยานแถวนั้นรู้หมด + สัตว์ตกใจ
+            get_tree().call_group("npc", "on_attack", global_position)
+            get_tree().call_group("animal", "startle", global_position)
 
 func facing_dir() -> float:
     return 1.0 if rig == null or rig.facing >= 0 else -1.0

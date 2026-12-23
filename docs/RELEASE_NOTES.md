@@ -1,3 +1,7 @@
+# v1.0.2
+
+**Mobile playability + world rendering fixes:** rebuilt the touch controls (virtual joystick + ACT + MAP buttons using the original `assets/ui` icons — they were missing from the build entirely), fixed the district-zone overlay shader which was fully opaque (cream/green blocks covering the ground), chroma-keyed leftover magenta backgrounds off slum props/trees/building pieces, restored all traffic & parked cars (paths pointed at a folder that didn't exist), and rotated the horizontal-road asphalt tile so lane lines run along the road. Bump: v1.0.2.
+
 # v1.0.1
 
 **Hotfix — จอเปล่า/จอครีม (blank screen):** the v1.0 build rendered a nearly uniform cream screen: the fullscreen post-FX overlay was fully opaque (`alpha = 1.0` everywhere), covering the entire game world *and* the HUD. The vignette now renders with a transparent center (soft warm edges + film grain only), UI layers sit above the post-FX, and CI gained an **emulator render-smoke gate** that screenshots the running game and fails on any near-uniform screen — this class of bug cannot ship again. Re-download `chaos-block.apk`.
@@ -16,7 +20,6 @@ First full **Godot 4** release — the build you can actually install and play o
 
 **Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
 
-## History
 
 ### v0.7
 

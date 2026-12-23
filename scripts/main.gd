@@ -16,6 +16,7 @@ func _ready() -> void:
     _build_shop()
     _build_post()
     _build_minimap()
+    _build_touch()
     for p in get_tree().get_nodes_in_group("usable"):
         (p as UsableProp).activated.connect(_on_prop)
     if OS.get_environment("ANIM_TEST") == "1":
@@ -34,7 +35,7 @@ func _process(_delta: float) -> void:
         if wl > 0:
             stars = "  WANTED " + ["", "★", "★★", "★★★"][clampi(wl, 0, 3)]
         extra = "  HP %d  $%d%s%s" % [int(player.get("hp")), int(player.get("money")), prompt, stars]
-    hint.text = "Chaos Block v1.0.1 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v1.0.2 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
 
 
 ## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
@@ -60,6 +61,14 @@ func _build_post() -> void:
 
 
 ## ---------- ข้อความแจ้งเตือน ----------
+func _build_touch() -> void:
+    # v1.0.2: ปุ่มสัมผัส (จอย + ACT + MAP) — เฉพาะอุป touchscreen, CI headless ไม่สร้าง
+    if DisplayServer.is_touchscreen_available():
+        var t := TouchUI.new()
+        t.name = "TouchUI"
+        add_child(t)
+
+
 func _build_notice() -> void:
     notice = Label.new()
     notice.position = Vector2(24, 640)

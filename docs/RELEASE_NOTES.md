@@ -6,7 +6,7 @@ First full **Godot 4** release — the build you can actually install and play o
 - **Wanted system**: witnessed crimes raise up to ★★★ — police chase faster per star, draw pistols at ★★, and strike when they catch you; stars decay if you lie low
 - **Living atmosphere**: drifting leaves and dust follow you through every district, and bird flocks cross the sky overhead
 - **Four new walkers** pass the CI stride gate: a girl, an elderly man, a tall stranger, and the armed officer (pistol welded in-frame in all 16 cells)
-- **Godot Android APK** is built automatically by CI and attached to this release (arm64, ~100 MB) alongside the legacy Rust build
+- **Godot Android APK** is built automatically by CI and attached to this release as `chaos-block.apk` (arm64, ~100 MB); the legacy Rust build ships separately as `chaos-block-legacy-rust.apk`
 
 **Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
 

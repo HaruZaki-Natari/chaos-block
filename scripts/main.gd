@@ -14,6 +14,7 @@ func _ready() -> void:
     print("Chaos Block (Godot) ready")
     _build_notice()
     _build_shop()
+    _build_post()
     for p in get_tree().get_nodes_in_group("usable"):
         (p as UsableProp).activated.connect(_on_prop)
     if OS.get_environment("ANIM_TEST") == "1":
@@ -28,7 +29,22 @@ func _process(_delta: float) -> void:
         if au != null:
             prompt = "  [SPACE] " + str(au.get("prompt"))
         extra = "  HP %d  $%d%s" % [int(player.get("hp")), int(player.get("money")), prompt]
-    hint.text = "Chaos Block v0.8.3 - arrows move - SPACE use/talk/attack%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v0.8.4 - arrows move - SPACE use/talk/attack%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+
+
+## ---------- Post FX: vignette + grade + grain (ทั้งจอ) ----------
+func _build_post() -> void:
+    var layer := CanvasLayer.new()
+    layer.layer = 5
+    add_child(layer)
+    var rect := ColorRect.new()
+    rect.color = Color(1, 1, 1, 1)
+    rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+    rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var mat := ShaderMaterial.new()
+    mat.shader = load("res://shaders/vignette.gdshader")
+    rect.material = mat
+    layer.add_child(rect)
 
 
 ## ---------- ข้อความแจ้งเตือน ----------
@@ -129,6 +145,7 @@ func _buy_snack() -> void:
     player.set("hp", minf(float(player.get("hp")) + 25.0, 100.0))
     _shop_money.text = "Your money: $%d" % int(player.get("money"))
     show_notice("Ate a snack (+25 HP)")
+    Vfx.spawn(self, (player as Node2D).global_position + Vector2(0, -30), "text", {"text": "+25 HP"})
 
 func _buy_water() -> void:
     var player := get_node("Player")
@@ -139,6 +156,7 @@ func _buy_water() -> void:
     player.set("stamina", minf(float(player.get("stamina")) + 50.0, 100.0))
     _shop_money.text = "Your money: $%d" % int(player.get("money"))
     show_notice("Drank water (+50 Stamina)")
+    Vfx.spawn(self, (player as Node2D).global_position + Vector2(0, -30), "text", {"text": "+50 STA"})
 
 
 ## ---------- ANIM TEST (CI) ----------

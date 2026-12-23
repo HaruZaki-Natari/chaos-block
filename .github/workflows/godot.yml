@@ -24,7 +24,8 @@ jobs:
           set -o pipefail
           ./godot --headless --path . --import 2>&1 | tee import.log || true
           ./godot --headless --path . --quit 2>&1 | tee run.log || true
-          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|Failed to load scene|Cannot open file" import.log run.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|Failed to load scene|Cannot open file|SHADER ERROR" import.log run.log; then
+            echo "::error title=GodotCheck::$(grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|Failed to load scene|Cannot open file|SHADER ERROR' import.log run.log | head -6 | tr '\n' ' | ')"
             echo "GODOT CHECK FAILED"
             exit 1
           fi
@@ -34,7 +35,7 @@ jobs:
           ANIM_TEST=1 ./godot --headless --path . --quit-after 600 res://scenes/main.tscn 2>&1 | tee anim.log || true
           echo "--- anim.log tail ---"
           tail -n 40 anim.log
-          if grep -E "SCRIPT ERROR|Parse Error|ANIM_TEST_FAIL" anim.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|ANIM_TEST_FAIL|SHADER ERROR" anim.log; then
             echo "::error title=AnimTest::$(grep -E 'ANIM_TEST_FAIL|SCRIPT ERROR|Parse Error' anim.log | head -5 | tr '\n' ' | ')"
             echo "ANIM TEST FAILED"
             exit 1

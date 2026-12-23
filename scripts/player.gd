@@ -12,6 +12,7 @@ var active_usable: UsableProp = null
 
 var _last_view_side := true
 var _zone: Area2D = null
+var _step_t := 0.0
 
 func _ready() -> void:
     add_to_group("player")                 # สัตว์/NPC ใช้หาผู้เล่น
@@ -33,6 +34,14 @@ func _ready() -> void:
     add_child(_zone)
     _zone.area_entered.connect(_on_usable_enter)
     _zone.area_exited.connect(_on_usable_exit)
+    # เงานุ่มใต้เท้า (เพิ่มก่อน rig = อยู่ใต้ตัวละคร)
+    var sh := Sprite2D.new()
+    sh.texture = load("res://gen/parts/shadow.png")
+    sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sh.position = Vector2(0, 32)
+    sh.scale = Vector2(0.95, 0.42)
+    sh.z_index = -1
+    add_child(sh)
     rig = CharacterRig.new()
     rig.female = false
     rig.position = Vector2(0, 34)          # จุดเท้า = กลางตัว (36) ขึ้นมาหน่อย
@@ -45,11 +54,23 @@ func _physics_process(_delta: float) -> void:
     velocity = dir * SPEED
     move_and_slide()
     _drive_rig(dir)
+    # ฝุ่นเท้าตอนเดิน
+    if velocity.length() > 40.0:
+        _step_t -= _delta
+        if _step_t <= 0.0:
+            _step_t = 0.3
+            Vfx.spawn(get_tree().current_scene, global_position + Vector2(0, 34), "step")
     if Input.is_action_just_pressed("ui_accept"):
         if active_usable != null:
             active_usable.activated.emit(active_usable)   # ใช้ของก่อน (ไม่ต่อยแทน)
         elif rig != null:
             rig.start_attack()
+            # แถบหมัด/ฟันกวาดตามทิศ (สไตล์เกม)
+            Vfx.spawn(get_tree().current_scene, global_position + Vector2(0, -4),
+                "arc", {"dir": 0.0 if facing_dir() >= 0.0 else PI})
+
+func facing_dir() -> float:
+    return 1.0 if rig == null or rig.facing >= 0 else -1.0
 
 func _on_usable_enter(area: Area2D) -> void:
     if area is UsableProp:

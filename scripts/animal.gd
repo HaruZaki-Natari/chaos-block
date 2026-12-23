@@ -27,6 +27,14 @@ func _ready() -> void:
     super._ready()          # + group "usable"
     home = position
     _configure()
+    # เงานุ่มใต้สัตว์
+    var sh := Sprite2D.new()
+    sh.texture = load("res://gen/parts/shadow.png")
+    sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sh.position = Vector2(0, 14)
+    sh.scale = Vector2(0.55, 0.26)
+    sh.z_index = -1
+    add_child(sh)
     # sprite (จุดกึ่งกลาง = ตำแหน่ง node)
     var path := "res://gen/parts/animal_%s.png" % species
     if ResourceLoader.exists(path):
@@ -184,6 +192,7 @@ func _start_flee() -> void:
         return
     _state = "flee"
     _t = 0.0
+    Vfx.spawn(get_tree().current_scene, global_position, "poof")   # ฝุ่นตอนแตกตื่น
     if flee_line != "":
         _say(flee_line)
     var player := get_tree().get_first_node_in_group("player")

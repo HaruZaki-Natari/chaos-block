@@ -12,6 +12,7 @@ func _ready() -> void:
     _props()
     _npcs()
     _animals()
+    _lighting()
 
 
 ## ---------- พื้น (TextureRect ซ้ำ texture = ไม่ต้องวาง tile เป็นแสน node) ----------
@@ -136,6 +137,86 @@ func _props() -> void:
     _usable(2760, 948, 104, 80, "Search", "loot")    # ลังไม้
 
 
+## ---------- แสง/เงา/บรรยากาศ (shader ตามเขต + วัน-คืน) ----------
+var _mod: CanvasModulate = null
+var _glows: Array = []
+var _motes: Array = []
+var _cycle := 0.18        # เริ่มช่วงเช้า
+
+func _lighting() -> void:
+    _mod = CanvasModulate.new()
+    add_child(_mod)
+    # แสงไฟถนน3 ดวง (สั่นเบาๆ ตอนกลางคืนด้วย flicker shader)
+    for x in [600.0, 1120.0, 2140.0]:
+        var g := Sprite2D.new()
+        g.texture = load("res://gen/parts/glow.png")
+        g.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        g.position = Vector2(x, 332)
+        g.scale = Vector2(1.7, 1.7)
+        g.z_index = -6
+        var mat := ShaderMaterial.new()
+        mat.shader = load("res://shaders/flicker.gdshader")
+        g.material = mat
+        g.visible = false
+        add_child(g)
+        _glows.append(g)
+    # Shader ตามเขต: downtown อุ่น / สลัม อมเทาสกปรก / สวน เขียวสด
+    _zone(Rect2(180, 60, 1240, 460), Vector3(1.0, 0.96, 0.90), 0.18, 0.12)
+    _zone(Rect2(1460, 60, 980, 460), Vector3(0.97, 0.93, 0.86), 0.30, 0.55)
+    _zone(Rect2(-200, 930, 1700, 620), Vector3(0.94, 1.0, 0.94), 0.20, 0.05)
+    # ฝุ่น/หิ่งห้อยลอยเบาๆ ในสวน
+    for i in range(8):
+        var m := Sprite2D.new()
+        m.texture = load("res://gen/parts/shadow.png")
+        m.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        m.modulate = Color(1, 1, 0.9, 0.13)
+        m.scale = Vector2(0.3, 0.3)
+        var base := Vector2(randf_range(500, 1900), randf_range(1020, 1440))
+        m.position = base
+        m.z_index = -5
+        m.set_meta("base", base)
+        m.set_meta("phase", randf() * TAU)
+        add_child(m)
+        _motes.append(m)
+
+func _zone(rect: Rect2, tint: Vector3, strength: float, grime: float) -> void:
+    var r := ColorRect.new()
+    r.color = Color(1, 1, 1, 1)
+    r.position = rect.position
+    r.size = rect.size
+    r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    r.z_index = -8
+    var mat := ShaderMaterial.new()
+    mat.shader = load("res://shaders/zone_grade.gdshader")
+    mat.set_shader_parameter("tint", Color(tint.x, tint.y, tint.z))
+    mat.set_shader_parameter("strength", strength)
+    mat.set_shader_parameter("grime", grime)
+    r.material = mat
+    add_child(r)
+
+func _process(delta: float) -> void:
+    # วัน-คืน 4 นาที/รอบ — CanvasModulate ไล่โทน + เปิด glow ตอนกลางคืน
+    _cycle = fmod(_cycle + delta / 240.0, 1.0)
+    if _mod != null:
+        var col := _sky_color(_cycle)
+        _mod.color = col
+        var night := (col.r + col.g + col.b) < 2.2
+        for g in _glows:
+            (g as Node).visible = night
+    var t := Time.get_ticks_msec() / 1000.0
+    for i in range(_motes.size()):
+        var m := _motes[i] as Sprite2D
+        var base: Vector2 = m.get_meta("base")
+        var ph: float = m.get_meta("phase")
+        m.position = base + Vector2(sin(t * 0.3 + ph) * 22.0, cos(t * 0.23 + ph) * 15.0)
+
+func _sky_color(t: float) -> Color:
+    var keys := [Color(1, 0.93, 0.85), Color(1, 1, 1), Color(1, 0.90, 0.78), Color(0.50, 0.55, 0.78), Color(1, 0.93, 0.85)]
+    var f := t * 4.0
+    var i := int(f) % 4
+    return keys[i].lerp(keys[i + 1], f - floor(f))
+
+
 ## ---------- NPC ตามเขต (มือเปล่าเสมอ — ตำรวจมีอาวุธเฉพาะตอนระบบ wanted) ----------
 func _npcs() -> void:
     _npc("npc_slum_m", Vector2(1704, 458))    # หน้าบ้านสลัม
@@ -184,6 +265,13 @@ func _car(path: String, x: float, y: float, target_h: float, flip: bool) -> void
     var t := load(path) as Texture2D
     var body := StaticBody2D.new()
     body.position = Vector2(x, y)
+    # เงารถ
+    var sh := Sprite2D.new()
+    sh.texture = load("res://gen/parts/shadow.png")
+    sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sh.position = Vector2(0, -target_h * 0.42)
+    sh.scale = Vector2(target_h / 120.0, target_h / 260.0)
+    body.add_child(sh)
     var sp := Sprite2D.new()
     sp.texture = t
     sp.centered = false
@@ -222,6 +310,14 @@ func _dec(path: String, x: float, y: float, target_h: float, flip := false) -> v
         push_warning("missing dec: " + path)
         return
     var t := load(path) as Texture2D
+    # เงานุ่มใต้ของ (ก่อน sprite = วาดก่อน = อยู่ใต้)
+    var sh := Sprite2D.new()
+    sh.texture = load("res://gen/parts/shadow.png")
+    sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sh.position = Vector2(x, y - 2)
+    sh.scale = Vector2(maxf(t.get_width() * (target_h / maxf(t.get_height(), 1.0)) / 160.0, 0.5), 0.34)
+    sh.z_index = -1
+    add_child(sh)
     var sp := Sprite2D.new()
     sp.texture = t
     sp.centered = false

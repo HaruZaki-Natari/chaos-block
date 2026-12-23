@@ -34,7 +34,7 @@ for i in 1 2 3 4 5 6; do
   fi
   if [ "$rc" = "2" ] && [ "$i" = "1" ]; then
     echo "::notice::smoke pidof=$(adb shell pidof com.haruzaki.chaosblock 2>&1 | tr -d '\r' | head -c 60)"
-    echo "::error::smoke logcat=$(adb logcat -d 2>/dev/null | grep -E 'chaosblock|FATAL|Fatal signal|tombstone|DEBUG' | tail -n 30 | tr '\n' '~' | head -c 2000)"
+    echo "::error::smoke logcat=$(adb logcat -d 2>/dev/null | grep -iE 'godot|SCRIPT ERROR|chaosblock|FATAL|Fatal signal' | tail -n 50 | tr '\n' '~' | head -c 2400)"
   fi
   echo "::notice::smoke stage=check$i rc=$rc"
   if [ "$rc" = "0" ]; then echo "::notice::smoke stage=PASS"; exit 0; fi

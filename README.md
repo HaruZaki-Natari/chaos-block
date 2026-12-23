@@ -4,9 +4,9 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 
 ![Gameplay](docs/screenshots/play.png)
 
-| Menu (v0.6 build) | Character creator |
+| Menu (v0.7 build) | Character creator |
 |---|---|
-| ![Menu v0.6](docs/screenshots/v06.png) | ![Creator](docs/screenshots/creator.png) |
+| ![Menu v0.6](docs/screenshots/v07.png) | ![Creator](docs/screenshots/creator.png) |
 
 ## Play on Android
 
@@ -26,6 +26,13 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 | Info line (cash/LV/clock) | Tap to show or hide the FPS readout |
 
 Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for touch.
+
+## What is in v0.7
+
+- Every weapon is now **held by the character itself** — walk, idle and aim frames are AI-generated sheets anchored to one consistent character (Roblox/Minecraft-style weld, no floating arms anywhere); guns point where the body faces
+- Female sheets regenerated with a feminine figure, chained from one master for consistency across all directions
+- Standing still shows a proper feet-together pose in every direction instead of freezing mid-stride
+- v0.6: full-body punch/blade/bat swings, maximum-size previews, tile detail pass
 
 ## What is in v0.6
 

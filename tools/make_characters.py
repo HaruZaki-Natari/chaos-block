@@ -93,7 +93,8 @@ def shirt_mask(a, female, rng):
     band = np.zeros_like(op)
     band[top + int(h * rng[0]): top + int(h * rng[1])] = True
     if female:
-        hue = (g >= r + 4) & (b - g < 22)          # teal shirt, not blue jeans
+        # teal ของแผ่นเดิม หรือ เทาของภาพ generate (กางเกงยีนส์เข้ม mx-mn ใหญ่ ไม่โดน)
+        hue = ((g >= r + 4) & (b - g < 22)) | ((mx - mn < 40) & (b - r < 10))
     else:
         hue = (mx - mn < 40) & (b - r < 10)        # grey-brown shirt
     return op & band & hue & (mx > 48) & (mx < 185)
@@ -213,7 +214,30 @@ def blade_frame(body, dv, phase, shirt, skin):
     return img
 
 
+def neutral_index(frames):
+    """เลือกเฟรมยืนที่เท้าชิดที่สุด (lower-half แคบสุด) — กันยืนค้างท่าก้าวเดิน"""
+    best, bi = 10**9, 0
+    for i, f in enumerate(frames):
+        a = np.array(f)[..., 3] > 0
+        rows = np.nonzero(a.any(1))[0]
+        if len(rows) == 0:
+            continue
+        low = a[rows[0] + int((rows[-1] - rows[0]) * 0.6):]
+        xs = np.nonzero(low.any(0))[0]
+        width = int(xs.max() - xs.min()) if len(xs) else 0
+        if width < best:
+            best, bi = width, i
+    return bi
+
+
 def frames_for(anim, dirs, female):
+    pfx = "f_" if female else ""
+    def load(name, r, c):
+        """โหลดเซลล์ภาพ generate (tools/import_gen.py) — ชุดผู้หญิงยังไม่มีก็ใช้ชุดชายก่อน"""
+        p = f"gen/base/{pfx}{name}_r{r}c{c}.png"
+        if not os.path.exists(p):
+            p = f"gen/base/{name}_r{r}c{c}.png"
+        return Image.fromarray(np.array(Image.open(p).convert("RGBA")))
     f = 1 if female else 0
     walk_y = [[112, 185, 258, 331], [434, 507, 581, 654]][f]
     frames = []
@@ -242,13 +266,30 @@ def frames_for(anim, dirs, female):
     bodies = [np.array(out[i]) for i in (0, 4, 9, 12)]   # idle ของ N, S, E, SE
     shirt, skin = sample_colors(bodies[1])
     dirs4 = [(0, -1), (0, 1), (1, 0), (1, 1)]
-    for b, dv in zip(bodies, dirs4):
-        for ph in range(4):
-            out.append(Image.fromarray(punch_frame(b, dv, ph, shirt, skin)))
-    for b, dv in zip(bodies, dirs4):
-        for ph in range(4):
-            out.append(Image.fromarray(blade_frame(b, dv, ph, shirt, skin)))
-    assert len(out) == 61, len(out)
+    have_gen = os.path.exists(f"gen/base/{'f_' if female else ''}punch_r0c0.png")
+    if have_gen:
+        for r in range(4):
+            for c in range(4):
+                out.append(load(f"{'f_' if female else ''}punch", r, c))
+    else:
+        for b, dv in zip(bodies, dirs4):
+            for ph in range(4):
+                out.append(Image.fromarray(punch_frame(b, dv, ph, shirt, skin)))
+    if os.path.exists(f"gen/base/{'f_' if female else ''}blade_swing_r0c0.png"):
+        for r in range(4):
+            for c in range(4):
+                out.append(load(f"{'f_' if female else ''}blade_swing", r, c))
+    else:
+        for b, dv in zip(bodies, dirs4):
+            for ph in range(4):
+                out.append(Image.fromarray(blade_frame(b, dv, ph, shirt, skin)))
+    # 61-108: ชุดถืออาวุธ — ภาพ generate จริง (tools/import_gen.py → gen/base/)
+    #   61-76 bat | 77-92 blade | 93-108 gun (4 ทิศ x 4 เฟรม) อาวุธอยู่ในมือตัวละคร
+    for kind in ("bat_walk", "blade_walk", "gun_walk"):
+        for r in range(4):
+            for c in range(4):
+                out.append(load(kind, r, c))
+    assert len(out) == 109, len(out)
     return out
 
 
@@ -257,6 +298,11 @@ def main():
     dirs = np.asarray(Image.open(DIRS).convert("RGB"))
     sets = [frames_for(anim, dirs, False), frames_for(anim, dirs, True)]
     n = len(sets[0])
+    # เฟรมยืนเท้าชิดของแต่ละทิศ (N,S,E,SE) แยกตามชุด — หยุดเดินแล้วไม่ค้างท่าก้าว
+    def idle_of(base):
+        return [neutral_index(list(sets[0][base + d * 4: base + d * 4 + 4])) for d in range(4)]
+    idle = idle_of(0)
+    idle_bat, idle_blade, idle_gun = idle_of(61), idle_of(77), idle_of(93)
     atlas = Image.new("RGBA", (n * FW, 2 * VARIANTS * FH))
     for g, frames in enumerate(sets):
         for v, sw in enumerate(SWATCHES):
@@ -308,6 +354,14 @@ pub const F_BLADE_N: usize = 45;
 pub const F_BLADE_S: usize = 49;
 pub const F_BLADE_E: usize = 53;
 pub const F_BLADE_SE: usize = 57;
+pub const F_BAT_W: usize = 61;
+pub const F_BLADE_W: usize = 77;
+pub const F_GUN_W: usize = 93;
+/// offset เฟรมยืนเท้าชิดในชุด 4 ทิศ (0..3 = N,S,E,SE) แยกตามชุดเฟรม
+pub const IDLE_PLAIN: [usize; 4] = [{idle[0]}, {idle[1]}, {idle[2]}, {idle[3]}];
+pub const IDLE_BAT: [usize; 4] = [{idle_bat[0]}, {idle_bat[1]}, {idle_bat[2]}, {idle_bat[3]}];
+pub const IDLE_BLADE: [usize; 4] = [{idle_blade[0]}, {idle_blade[1]}, {idle_blade[2]}, {idle_blade[3]}];
+pub const IDLE_GUN: [usize; 4] = [{idle_gun[0]}, {idle_gun[1]}, {idle_gun[2]}, {idle_gun[3]}];
 
 /// Atlas pixel of (gender 0=M 1=F, shirt variant, frame).
 pub fn char_cell(gender: usize, variant: usize, frame: usize) -> (u16, u16) {{

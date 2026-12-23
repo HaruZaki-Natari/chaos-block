@@ -1,16 +1,21 @@
-Whole-body combat and bigger previews.
+# v0.7
 
-- Every melee attack animates the entire sprite: 4-phase punch (fists), 4-phase blade slash (knives, katanas, machetes) and the 6-frame bat swing from the reference sheet (bats, pipes, axes) — the procedural overlay arm only remains for aiming guns and thrown weapons
-- Character scale raised to ~1.4 map tiles, rendered nearest-neighbour crisp
-- Creator, menu and dialogue previews fit their panels at the largest size with no cropped head
-- Tileset detail pass: wall contact shadows, window sills, door steps, sidewalk bevels, road manholes, denser grass
-- Version label v0.6
+- Weapons held by the body itself: bat, blade and gun walk/idle/aim frames are generated images (one consistent character per gender, anchored sheets), replacing floating procedural arms for good
+- Female body proportions improved (feminine figure), all female sheets chained from a single master for cross-direction consistency
+- Feet-together standing pose in every direction — no more freezing in a mid-stride stance when you stop walking
+- Muzzle flash still fires at the baked hand position of the gun frames
 
 **Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
 
 This build is signed with a one-off key unless signing secrets are configured. Uninstall an older build before installing a newer one (this removes saves).
 
 ## History
+
+### v0.6
+
+- Whole-body combat frames for every melee weapon: punches, blade slashes and bat swings animate the entire body in all directions (no more procedural arm overlay during swings)
+- Character bigger in-game (1.4 tiles, nearest-crisp); creator, menu and dialogue portraits sized to the largest panel-fitting scale with no cropped head
+- Tile detail pass: wall contact shadows, window sills, door steps, sidewalk bevels, manholes, denser grass
 
 ### v0.5
 

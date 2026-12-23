@@ -3,7 +3,7 @@ pub const CHAR_FW: u16 = 80;
 pub const CHAR_FH: u16 = 72;
 pub const CHAR_BASE: u16 = 70;
 pub const CHAR_VARIANTS: usize = 14;
-pub const CHAR_ROW_LEN: usize = 61;
+pub const CHAR_ROW_LEN: usize = 109;
 pub const PORTRAIT_W: u16 = 102;
 pub const PORTRAIT_H: u16 = 239;
 
@@ -24,6 +24,14 @@ pub const F_BLADE_N: usize = 45;
 pub const F_BLADE_S: usize = 49;
 pub const F_BLADE_E: usize = 53;
 pub const F_BLADE_SE: usize = 57;
+pub const F_BAT_W: usize = 61;
+pub const F_BLADE_W: usize = 77;
+pub const F_GUN_W: usize = 93;
+/// offset เฟรมยืนเท้าชิดในชุด 4 ทิศ (0..3 = N,S,E,SE) แยกตามชุดเฟรม
+pub const IDLE_PLAIN: [usize; 4] = [0, 0, 1, 1];
+pub const IDLE_BAT: [usize; 4] = [2, 3, 1, 0];
+pub const IDLE_BLADE: [usize; 4] = [0, 1, 0, 0];
+pub const IDLE_GUN: [usize; 4] = [0, 3, 0, 0];
 
 /// Atlas pixel of (gender 0=M 1=F, shirt variant, frame).
 pub fn char_cell(gender: usize, variant: usize, frame: usize) -> (u16, u16) {

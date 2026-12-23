@@ -29,3 +29,15 @@ jobs:
             exit 1
           fi
           echo "GODOT CHECK PASS"
+      - name: Anim test (headless scene run)
+        run: |
+          ./godot --headless --path . res://scenes/main.tscn +ANIM_TEST --quit-after 600 2>&1 | tee anim.log || true
+          if grep -E "SCRIPT ERROR|Parse Error|ANIM_TEST_FAIL" anim.log; then
+            echo "ANIM TEST FAILED"
+            exit 1
+          fi
+          if ! grep -q "ANIM_TEST_PASS" anim.log; then
+            echo "ANIM TEST DID NOT PASS"
+            exit 1
+          fi
+          echo "ANIM TEST PASS"

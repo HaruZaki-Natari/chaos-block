@@ -1,0 +1,117 @@
+name: Godot APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  godot-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Godot engine + export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-4.6-stable-android
+
+      - name: Install Godot 4.6 + export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/4.6.stable
+          curl -fsSL -o /tmp/godot.zip \
+            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot_bin || { echo "::error::godot zip unzip failed"; exit 1; }
+          mv /tmp/godot_bin/Godot_v4.6-stable_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+          curl -fsSL -o /tmp/tpz.tpz \
+            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz \
+            || { echo "::error::export_templates.tpz download failed"; exit 1; }
+          unzip -q /tmp/tpz.tpz -d /tmp/tpz || { echo "::error::tpz unzip failed"; exit 1; }
+          cp -r /tmp/tpz/templates/* ~/.local/share/godot/export_templates/4.6.stable/ \
+            || { echo "::error::templates copy failed"; exit 1; }
+          ls ~/.local/share/godot/export_templates/4.6.stable/ | head -5
+          rm -f /tmp/godot.zip /tmp/tpz.tpz
+
+      - name: Cache debug keystore (stable signature across runs)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      - name: Debug keystore
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -keyalg RSA -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -alias androiddebugkey -storepass android -keypass android \
+              -keysize 2048 -validity 10950 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Android SDK + start ADB server
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ADB="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb"
+          "$ADB" version
+          "$ADB" start-server
+          "$ADB" devices
+
+      - name: Import project resources
+        run: |
+          set -o pipefail
+          if ! ~/godot/godot --headless --import 2>&1 | tee /tmp/import.log; then
+            {
+              echo "### IMPORT FAILED"
+              echo '```'
+              tail -80 /tmp/import.log | sed 's/\x1b\[[0-9;]*m//g'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::IMPORT failed: $(tail -30 /tmp/import.log | sed 's/\x1b\[[0-9;]*m//g' | tr "\n" "|" | sed "s/%/%25/g")"
+            exit 1
+          fi
+
+      - name: Export Android APK
+        run: |
+          set -eo pipefail
+          mkdir -p build
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
+          if ! ~/godot/godot --headless --export-debug "Android" build/chaos-block.apk 2>&1 | tee /tmp/export.log; then
+            {
+              echo "### EXPORT FAILED"
+              echo '```'
+              tail -120 /tmp/export.log | sed 's/\x1b\[[0-9;]*m//g'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::EXPORT failed: $(tail -30 /tmp/export.log | sed 's/\x1b\[[0-9;]*m//g' | tr "\n" "|" | sed "s/%/%25/g")"
+            exit 1
+          fi
+          ls -la build/
+          test -s build/chaos-block.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaos-block-android-apk
+          path: build/*.apk
+          if-no-files-found: error
+          retention-days: 30

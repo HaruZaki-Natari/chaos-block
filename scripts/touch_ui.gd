@@ -116,7 +116,8 @@ func _input(e: InputEvent) -> void:
 
 
 func _in_stick_zone(p: Vector2) -> bool:
-    var r := Rect2(_area.global_position, _area.size).expand(Rect2(_area.global_position + Vector2(0, -80), _area.size + Vector2(0, 80)))
+    # โซนจอย = พื้นที่ _area + ยืดขึ้นด้านบน80px (ให้ลากได้สูงหน่อย)
+    var r := Rect2(_area.global_position - Vector2(0, 80), _area.size + Vector2(0, 80))
     return r.has_point(p)
 
 

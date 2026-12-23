@@ -63,15 +63,31 @@ jobs:
       - name: Import project resources
         run: |
           set -o pipefail
-          ~/godot/godot --headless --import 2>&1 | tee /tmp/import.log \
-            || { tail -60 /tmp/import.log | sed 's/^/::error::IMPORT: /'; exit 1; }
+          if ! ~/godot/godot --headless --import 2>&1 | tee /tmp/import.log; then
+            {
+              echo "### IMPORT FAILED"
+              echo '```'
+              tail -80 /tmp/import.log | sed 's/\x1b\[[0-9;]*m//g'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::IMPORT failed — full tail in step summary"
+            exit 1
+          fi
 
       - name: Export Android APK
         run: |
           set -eo pipefail
           mkdir -p build
-          ~/godot/godot --headless --export-release "Android" build/chaos-block.apk 2>&1 | tee /tmp/export.log \
-            || { tail -80 /tmp/export.log | sed 's/^/::error::EXPORT: /'; exit 1; }
+          if ! ~/godot/godot --headless --export-release "Android" build/chaos-block.apk 2>&1 | tee /tmp/export.log; then
+            {
+              echo "### EXPORT FAILED"
+              echo '```'
+              tail -120 /tmp/export.log | sed 's/\x1b\[[0-9;]*m//g'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::EXPORT failed — full tail in step summary (see run page)"
+            exit 1
+          fi
           ls -la build/
           test -s build/chaos-block.apk
 

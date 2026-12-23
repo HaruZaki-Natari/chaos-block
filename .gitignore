@@ -6,3 +6,5 @@
 
 # Godot
 /.godot/
+__pycache__/
+*.pyc

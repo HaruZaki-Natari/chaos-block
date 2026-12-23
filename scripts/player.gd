@@ -1,11 +1,17 @@
 extends CharacterBody2D
-## ผู้เล่น — เดิน8ทิศ + แอนิเมชัน CharacterRig (แยกร่าง: ท่าขยับจากโค้ด ไม่มีเฟรมซ้ำ)
-## rig: เดิน = ขาสลับด้วย sin ต่อเนื่อง, หยุด = หายใจมุมข้างหน้า, ui_accept = ฟัน
+## ผู้เล่น — เดิน8ทิศ + แอนิเมชัน CharacterRig + ระบบใช้ของ (อยู่ใกล้ = กด SPACE ใช้แทนโจมตี)
 
 const SPEED := 240.0
 
 var rig: CharacterRig = null
+var hp := 100.0
+var stamina := 100.0
+var money := 25
+var inventory := {}
+var active_usable: UsableProp = null
+
 var _last_view_side := true
+var _zone: Area2D = null
 
 func _ready() -> void:
     $Sprite2D.visible = false              # ปิด atlas เดิม — ใช้ rig แทน
@@ -16,6 +22,16 @@ func _ready() -> void:
     cs.shape = rect
     cs.position = Vector2(0, 17)
     add_child(cs)
+    # เขตตรวจวัตถุใช้ได้รอบตัว
+    _zone = Area2D.new()
+    var zc := CollisionShape2D.new()
+    var zr := CircleShape2D.new()
+    zr.radius = 58.0
+    zc.shape = zr
+    _zone.add_child(zc)
+    add_child(_zone)
+    _zone.area_entered.connect(_on_usable_enter)
+    _zone.area_exited.connect(_on_usable_exit)
     rig = CharacterRig.new()
     rig.female = false
     rig.position = Vector2(0, 34)          # จุดเท้า = กลางตัว (36) ขึ้นมาหน่อย
@@ -29,8 +45,23 @@ func _physics_process(_delta: float) -> void:
     move_and_slide()
     _drive_rig(dir)
     if Input.is_action_just_pressed("ui_accept"):
-        if rig != null:
+        if active_usable != null:
+            active_usable.activated.emit(active_usable)   # ใช้ของก่อน (ไม่ต่อยแทน)
+        elif rig != null:
             rig.start_attack()
+
+func _on_usable_enter(area: Area2D) -> void:
+    if area is UsableProp:
+        active_usable = area as UsableProp
+
+func _on_usable_exit(area: Area2D) -> void:
+    if area == active_usable:
+        active_usable = null
+        # อาจยังมีวัตถุใช้ได้อีกชิ้นในเขต — เช็คซ้ำ
+        for a in _zone.get_overlapping_areas():
+            if a is UsableProp:
+                active_usable = a
+                break
 
 func _drive_rig(dir: Vector2) -> void:
     """ผูกสถานะ rig กับการเคลื่อนที่: เดิน/หยุด + มุมมองข้าง/หน้า + หันหน้า"""

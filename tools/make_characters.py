@@ -233,11 +233,18 @@ def neutral_index(frames):
 def frames_for(anim, dirs, female):
     pfx = "f_" if female else ""
     def load(name, r, c):
-        """โหลดเซลล์ภาพ generate (tools/import_gen.py) — ชุดผู้หญิงยังไม่มีก็ใช้ชุดชายก่อน"""
+        """โหลดเซลล์ภาพ generate — ถ้าไม่ใช่ขนาดเฟรม (80×72) ให้ย่อเนื้อหาสูง STAND แล้ววางเท้าที่ BASE"""
         p = f"gen/base/{pfx}{name}_r{r}c{c}.png"
         if not os.path.exists(p):
             p = f"gen/base/{name}_r{r}c{c}.png"
-        return Image.fromarray(np.array(Image.open(p).convert("RGBA")))
+        im = Image.open(p).convert("RGBA")
+        if im.size != (FW, FH):
+            k = STAND / max(1, im.height)
+            im2 = im.resize((max(1, round(im.width * k)), STAND), Image.LANCZOS)
+            out_im = Image.new("RGBA", (FW, FH))
+            out_im.paste(im2, (FW // 2 - im2.width // 2, BASE - im2.height), im2)
+            return out_im
+        return Image.fromarray(np.array(im))
     f = 1 if female else 0
     walk_y = [[112, 185, 258, 331], [434, 507, 581, 654]][f]
     frames = []
@@ -252,8 +259,13 @@ def frames_for(anim, dirs, female):
         frames.append(row)
     k = STAND / stand_h
     if os.path.exists(f"gen/base/{pfx}plain_walk_r0c0.png"):
-        # 0-15: เดินมือเปล่าจากภาพ generate (สไตล์ใหม่ตรงกันทุกชุด) — ไม่ใช้แผ่นเดิม
-        out = [load(f"{pfx}plain_walk", r, c) for r in range(4) for c in range(4)]
+        # 0-15: เดินมือเปล่า — 2 เฟรมตรงข้าม (A=ขวานำ B=ซ้ายนำ) pad เป็น [A,B,A,B]
+        #   เพื่อให้สลับขากันจริงตอนแอนิเมต (frame_of ใช้ phase 0-3 เหมือนเดิม)
+        out = []
+        for r in range(4):
+            a = load(f"{pfx}plain_walk", r, 0)
+            b = load(f"{pfx}plain_walk", r, 1)
+            out += [a, b, a, b]
     else:
         out = [place(scaled(i, k), (0.0, 0.45)) for row in frames for i in row]
     # 16-18: attack in direction N, S, E
@@ -295,9 +307,11 @@ def frames_for(anim, dirs, female):
     # 61-108: ชุดถืออาวุธ — ภาพ generate จริง (tools/import_gen.py → gen/base/)
     #   61-76 bat | 77-92 blade | 93-108 gun (4 ทิศ x 4 เฟรม) อาวุธอยู่ในมือตัวละคร
     for kind in ("bat_walk", "blade_walk", "gun_walk"):
+        # 2 เฟรมตรงข้าม pad [A,B,A,B] — สลับขากันจริงตอนแอนิเมต
         for r in range(4):
-            for c in range(4):
-                out.append(load(kind, r, c))
+            a = load(kind, r, 0)
+            b = load(kind, r, 1)
+            out += [a, b, a, b]
     assert len(out) == 109, len(out)
     return out
 

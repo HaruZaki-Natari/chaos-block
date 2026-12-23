@@ -49,6 +49,12 @@ jobs:
           ls ~/.local/share/godot/export_templates/4.6.stable/ | head -5
           rm -f /tmp/godot.zip /tmp/tpz.tpz
 
+      - name: Cache debug keystore (stable signature across runs)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
       - name: Debug keystore
         run: |
           mkdir -p ~/.android
@@ -86,7 +92,10 @@ jobs:
         run: |
           set -eo pipefail
           mkdir -p build
-          if ! ~/godot/godot --headless --export-release "Android" build/chaos-block.apk 2>&1 | tee /tmp/export.log; then
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
+          if ! ~/godot/godot --headless --export-debug "Android" build/chaos-block.apk 2>&1 | tee /tmp/export.log; then
             {
               echo "### EXPORT FAILED"
               echo '```'

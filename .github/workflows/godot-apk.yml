@@ -124,6 +124,9 @@ jobs:
           api-level: 33
           target: google_apis
           arch: x86_64
+          # SwiftShader มีบั๊กนับ uniform เกิน261 (godot#109550) → canvas link ล้มทุก program → จอเทา
+          # ใช้ ANGLE (host Mesa llvmpipe, limits 1024+) แทน
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu angle
           script: bash tools/render_smoke.sh
       - name: Upload smoke screenshot (debug)
         if: always()

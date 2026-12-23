@@ -60,6 +60,14 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Android SDK + start ADB server
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ADB="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb"
+          "$ADB" version
+          "$ADB" start-server
+          "$ADB" devices
+
       - name: Import project resources
         run: |
           set -o pipefail

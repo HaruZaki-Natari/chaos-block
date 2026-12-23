@@ -7,7 +7,15 @@ echo "::notice::smoke stage=begin"
 python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
 adb install -r build/chaos-block.apk || { echo "::error::smoke: install failed"; exit 1; }
 echo "::notice::smoke stage=installed"
-AMOUT=$(adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp 2>&1) || { echo "::error::smoke: am start failed: $AMOUT"; exit 1; }
+# Godot manifest ใช้ relative .GodotApp / .GodotAppLauncher — resolve จริงจาก launcher intent (ห้ามเดา)
+PKG=com.haruzaki.chaosblock
+COMP=$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG" 2>/dev/null | tail -n 1 | tr -d '\r')
+echo "::notice::smoke launcher=$COMP"
+case "$COMP" in
+  "$PKG"/*) ;;
+  *) echo "::error::smoke: cannot resolve launcher activity for $PKG (got: $COMP)"; exit 1 ;;
+esac
+AMOUT=$(adb shell am start -W -n "$COMP" 2>&1) || { echo "::error::smoke: am start failed: $AMOUT"; exit 1; }
 echo "::notice::smoke amstart=$(echo "$AMOUT" | tr '\n' '~' | head -c 300)"
 sleep 8
 mkdir -p smoke

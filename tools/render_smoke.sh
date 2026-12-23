@@ -24,8 +24,9 @@ for i in 1 2 3 4; do
     echo "::error::smoke: screencap failed or timeout"
     exit 1
   fi
-  if [ "$rc" = "2" ] && [ "$i" = "4" ]; then
-    echo "::notice::smoke logcat=$(adb logcat -d -t 600 2>/dev/null | grep -E 'FATAL|Fatal signal|AndroidRuntime|godot' | tail -10 | tr '\n' '~' | head -c 600)"
+  if [ "$rc" = "2" ] && [ "$i" = "1" ]; then
+    echo "::notice::smoke pidof=$(adb shell pidof com.haruzaki.chaosblock 2>&1 | tr -d '\r' | head -c 60)"
+    echo "::error::smoke logcat=$(adb logcat -d 2>/dev/null | grep -E 'FATAL|Fatal signal|AndroidRuntime|godot|GodotApp|chromium' | tail -n 40 | tr '\n' '~' | head -c 1500)"
   fi
   echo "::notice::smoke stage=check$i rc=$rc"
   if [ "$rc" = "0" ]; then echo "::notice::smoke stage=PASS"; exit 0; fi

@@ -226,10 +226,21 @@ func _npcs() -> void:
     _npc("npc_cop", Vector2(1652, 812))
     _npc("npc_city", Vector2(620, 456))       # คนเมืองปกติ (ไม่ถืออาวุธ)
 
+    # ---- เดิน: เด็กชายสลัม (v0.8.7 — ชีตผ่านเกณฑ์ IoU 32%) ----
+    _npc("npc_kid_m", Vector2(1790, 468), {"scale_k": 0.68})
+
     # ---- ท่านั่ง/นอน (v0.8.6): ม้านั่งริมถนน, พื้นริมถนนสลัม, เตียงในบ้าน ----
     _npc("npc_old_f", Vector2(1950, 474), {"pose": "sit_bench", "scale_k": 0.95})
     _npc("npc_punk", Vector2(1746, 474), {"pose": "sit_floor"})
     _npc("npc_city", Vector2(2401, 355), {"pose": "sleep", "z": -4})   # บนเตียง int_bedroom
+
+    # ---- ท่าเพิ่ม (v0.8.7): ย่อ/ยืนพิง/นอนเล่น/คุกเข่า/กอดเข่า/ยืนดูนาฬิกา ----
+    _npc("npc_slum_f", Vector2(2330, 476), {"pose": "sit_step"})       # ย่อตัวริมถนนสลัม
+    _npc("npc_tall", Vector2(450, 442), {"pose": "lean"})              # ยืนกอดอกพิงผนังบ้าน downtown
+    _npc("npc_city", Vector2(1000, 1300), {"pose": "lie_back"})        # นอนเล่นในสวน
+    _npc("npc_old_m", Vector2(1370, 1256), {"pose": "kneel"})          # คุกเข่าทำสวน
+    _npc("npc_shop", Vector2(700, 796), {"pose": "sit_hug"})           # กอดเข่านั่งฟุตบาทใต้
+    _npc("npc_cop", Vector2(1250, 456), {"pose": "stand_wait"})        # ยืนดูนาฬิการอสัญญาณไฟ
 
 func _npc(sheet_name: String, pos: Vector2, opts: Dictionary = {}) -> void:
     var n := Npc.new()

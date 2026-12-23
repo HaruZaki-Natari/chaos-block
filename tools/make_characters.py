@@ -251,7 +251,11 @@ def frames_for(anim, dirs, female):
             row[0] = row[0].transpose(Image.FLIP_LEFT_RIGHT)
         frames.append(row)
     k = STAND / stand_h
-    out = [place(scaled(i, k), (0.0, 0.45)) for row in frames for i in row]
+    if os.path.exists(f"gen/base/{pfx}plain_walk_r0c0.png"):
+        # 0-15: เดินมือเปล่าจากภาพ generate (สไตล์ใหม่ตรงกันทุกชุด) — ไม่ใช้แผ่นเดิม
+        out = [load(f"{pfx}plain_walk", r, c) for r in range(4) for c in range(4)]
+    else:
+        out = [place(scaled(i, k), (0.0, 0.45)) for row in frames for i in row]
     # 16-18: attack in direction N, S, E
     y = walk_y[3]
     out += [place(scaled(grab(dirs, x + 3, y + 3, x + 61, y + 64), k), (0.8, 1.0)) for x in (1060, 1129, 1198)]
@@ -260,7 +264,12 @@ def frames_for(anim, dirs, female):
     wy, sy, py = [(76, 183, 290), (414, 521, 628)][f]
     k2 = STAND / np.median([grab(anim, x + 4, wy + 4, x + 90, wy + 88).height for x in xs])
     out += [place(scaled(grab(anim, x + 4, py + 4, x + 90, py + 88), k2), (0.85, 1.0)) for x in xs[:4]]
-    out += [place(scaled(grab(anim, x + 3, sy + 3, x + 91, sy + 88, x == xs[3]), k2), (0.85, 1.0)) for x in xs]
+    if os.path.exists(f"gen/base/{pfx}bat_swing_r0c0.png"):
+        # 23-28: หวดไม้จากภาพ generate — โมเดลวาด4 เฟรม (padding 2 เซลล์ท้ายให้เลขคงเดิม; frame_of ใช้4)
+        b6 = [load(f"{pfx}bat_swing", 0, c) for c in range(4)]
+        out += b6 + [b6[0], b6[1]]
+    else:
+        out += [place(scaled(grab(anim, x + 3, sy + 3, x + 91, sy + 88, x == xs[3]), k2), (0.85, 1.0)) for x in xs]
     # 29-44 punch, 45-60 blade: ท่าเต็มตัว 4 ทิศ x 4 เฟรม (ไม่ใช่แขนลอย)
     assert len(out) == 29, len(out)
     bodies = [np.array(out[i]) for i in (0, 4, 9, 12)]   # idle ของ N, S, E, SE

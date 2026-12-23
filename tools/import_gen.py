@@ -16,6 +16,10 @@ SETS = [
     ("gen/f_bat_walk.png",   "f_bat_walk",   4, 4),
     ("gen/f_blade_walk.png", "f_blade_walk", 4, 4),
     ("gen/f_gun_walk.png",   "f_gun_walk",   4, 4),
+    ("gen/plain_walk.png",   "plain_walk",   4, 4),
+    ("gen/f_plain_walk.png", "f_plain_walk", 4, 4),
+    ("gen/bat_swing.png",    "bat_swing",    1, 6),
+    ("gen/f_bat_swing.png",  "f_bat_swing",  1, 6),
     ("gen/punch.png",        "punch",        4, 4),
     ("gen/blade_swing.png",  "blade_swing",  4, 4),
     ("gen/f_punch.png",      "f_punch",      4, 4),
@@ -32,9 +36,9 @@ def content_mask(im):
     return m
 
 
-def split_runs(counts, expect, min_frac=0.04):
-    """หารัน content จากจำนวนพิกเซลต่อแถว/คอลัมน์ (เกิน 2% ของสูงสุด = มีเนื้อหา)
-    ทิ้งเศษขอบชิ้นเล็ก ๆ; ถ้าน้อยกว่า expect → แบ่งเท่ากัน; ถ้ามากกว่า → ภาพผิด layout (ข้าม)"""
+def grid_split(counts, expect, min_frac=0.04):
+    """หารัน content; ถ้าตรง expect ใช้เลย — ถ้ามากกว่าเป็นเท่าตัว (เช่น 8 ช่อง คาด 4)
+    ให้สุ่มรันแรกของแต่ละกลุ่ม (ภาพโมเดลวางเท่า ๆ กัน) — ไม่ตรงก็ fail"""
     thr = max(2, counts.max() * 0.02)
     runs, start = [], None
     for i, v in enumerate(list(counts) + [0]):
@@ -45,12 +49,12 @@ def split_runs(counts, expect, min_frac=0.04):
             runs.append((start, i))
             start = None
     runs = [r for r in runs if (r[1] - r[0]) >= len(counts) * min_frac]
-    if len(runs) > expect:
-        raise ValueError(f"layout ผิด: เจอ {len(runs)} ช่อง (คาด {expect})")
-    if len(runs) < expect:
-        n = len(counts)
-        runs = [(i * n // expect, (i + 1) * n // expect) for i in range(expect)]
-    return runs
+    if len(runs) == expect:
+        return runs
+    if len(runs) > expect and len(runs) % expect == 0:
+        k = len(runs) // expect
+        return [runs[i * k] for i in range(expect)]
+    raise ValueError(f"layout ผิด: เจอ {len(runs)} ช่อง (คาด {expect})")
 
 
 def to_frame(sub_rgb, sub_a):
@@ -78,9 +82,15 @@ def main():
             continue
         im = np.array(Image.open(src).convert("RGB"))
         a = content_mask(im)
+        H, W = im.shape[:2]
         try:
-            rr = split_runs(a.sum(1), rows)
-            cc = split_runs(a.sum(0), cols)
+            if name.endswith("bat_swing"):
+                # โมเดลมักวาด swing เป็น 4x4 เสมอ → uniform quarter + เอาราวแรก (4 เฟรม)
+                rr = [(i * H // 4, (i + 1) * H // 4) for i in range(4)][:1]
+                cc = [(i * W // 4, (i + 1) * W // 4) for i in range(4)]
+            else:
+                rr = grid_split(a.sum(1), rows)
+                cc = grid_split(a.sum(0), cols)
         except ValueError as e:
             print(f"skip {name}: {e}")
             continue

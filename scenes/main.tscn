@@ -1,24 +1,23 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player.gd" id="2"]
 [ext_resource type="Texture2D" path="res://assets/characters.png" id="3"]
+[ext_resource type="Script" path="res://scripts/world.gd" id="4"]
 
 [sub_resource type="AtlasTexture" id="AtlasTex"]
 atlas = ExtResource("3")
 region = Rect2(640, 0, 80, 72)
 
 [node name="Main" type="Node2D"]
+y_sort_enabled = true
 script = ExtResource("1")
 
-[node name="Floor" type="ColorRect" parent="."]
-offset_left = -2400.0
-offset_top = -2400.0
-offset_right = 2400.0
-offset_bottom = 2400.0
-color = Color(0.12, 0.13, 0.15, 1)
+[node name="World" type="Node2D" parent="."]
+script = ExtResource("4")
 
 [node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(700, 444)
 script = ExtResource("2")
 
 [node name="Sprite2D" type="Sprite2D" parent="Player"]

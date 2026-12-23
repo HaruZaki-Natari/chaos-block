@@ -9,6 +9,13 @@ var _last_view_side := true
 
 func _ready() -> void:
     $Sprite2D.visible = false              # ปิด atlas เดิม — ใช้ rig แทน
+    # ร่างกายสำหรับชนกำแพง/ผู้เล่นอื่น (เท้า = กล่องล่าง)
+    var cs := CollisionShape2D.new()
+    var rect := RectangleShape2D.new()
+    rect.size = Vector2(26, 34)
+    cs.shape = rect
+    cs.position = Vector2(0, 17)
+    add_child(cs)
     rig = CharacterRig.new()
     rig.female = false
     rig.position = Vector2(0, 34)          # จุดเท้า = กลางตัว (36) ขึ้นมาหน่อย

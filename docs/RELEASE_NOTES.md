@@ -1,4 +1,10 @@
-# v1.0
+# v1.0.1
+
+**Hotfix — จอเปล่า/จอครีม (blank screen):** the v1.0 build rendered a nearly uniform cream screen: the fullscreen post-FX overlay was fully opaque (`alpha = 1.0` everywhere), covering the entire game world *and* the HUD. The vignette now renders with a transparent center (soft warm edges + film grain only), UI layers sit above the post-FX, and CI gained an **emulator render-smoke gate** that screenshots the running game and fails on any near-uniform screen — this class of bug cannot ship again. Re-download `chaos-block.apk`.
+
+## History
+
+### v1.0
 
 First full **Godot 4** release — the build you can actually install and play on Android.
 
@@ -23,8 +29,6 @@ First full **Godot 4** release — the build you can actually install and play o
 **Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
 
 This build is signed with a one-off key unless signing secrets are configured. Uninstall an older build before installing a newer one (this removes saves).
-
-## History
 
 ### v0.6
 

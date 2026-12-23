@@ -201,14 +201,14 @@ func _anim_test() -> void:
         await get_tree().process_frame
         la.append((rig._sprites["leg_a"] as Node2D).rotation)
         lb.append((rig._sprites["leg_b"] as Node2D).rotation)
-    var n := la.size()
+    var n_legs := la.size()
     var prod := 0.0
     var amp := 0.0
-    for i in n:
+    for i in n_legs:
         prod += la[i] * lb[i]
         amp += absf(la[i])
-    prod /= maxf(n, 1.0)
-    amp /= maxf(n, 1.0)
+    prod /= maxf(n_legs, 1.0)
+    amp /= maxf(n_legs, 1.0)
     if amp < 0.05:
         _fail("walk amplitude too small: amp=%.3f" % amp)
         return

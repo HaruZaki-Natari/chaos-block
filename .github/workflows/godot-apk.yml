@@ -70,7 +70,7 @@ jobs:
               tail -80 /tmp/import.log | sed 's/\x1b\[[0-9;]*m//g'
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::IMPORT failed — full tail in step summary"
+            echo "::error::IMPORT failed: $(tail -30 /tmp/import.log | sed 's/\x1b\[[0-9;]*m//g' | tr "\n" "|" | sed "s/%/%25/g")"
             exit 1
           fi
 
@@ -85,7 +85,7 @@ jobs:
               tail -120 /tmp/export.log | sed 's/\x1b\[[0-9;]*m//g'
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::EXPORT failed — full tail in step summary (see run page)"
+            echo "::error::EXPORT failed: $(tail -30 /tmp/export.log | sed 's/\x1b\[[0-9;]*m//g' | tr "\n" "|" | sed "s/%/%25/g")"
             exit 1
           fi
           ls -la build/

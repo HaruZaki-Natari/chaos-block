@@ -28,9 +28,9 @@ pub const F_BAT_W: usize = 61;
 pub const F_BLADE_W: usize = 77;
 pub const F_GUN_W: usize = 93;
 /// offset เฟรมยืนเท้าชิดในชุด 4 ทิศ (0..3 = N,S,E,SE) แยกตามชุดเฟรม
-pub const IDLE_PLAIN: [usize; 4] = [0, 0, 0, 0];
-pub const IDLE_BAT: [usize; 4] = [1, 1, 1, 1];
-pub const IDLE_BLADE: [usize; 4] = [0, 0, 0, 3];
+pub const IDLE_PLAIN: [usize; 4] = [1, 1, 1, 1];
+pub const IDLE_BAT: [usize; 4] = [1, 0, 1, 1];
+pub const IDLE_BLADE: [usize; 4] = [0, 0, 0, 0];
 pub const IDLE_GUN: [usize; 4] = [1, 0, 1, 1];
 
 /// Atlas pixel of (gender 0=M 1=F, shirt variant, frame).

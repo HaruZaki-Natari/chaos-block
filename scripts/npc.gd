@@ -168,8 +168,10 @@ func _panic_line() -> String:
     """คำแตกตื่นตามเขต (สลัม/ร้าน/คนเมือง/ตำรวจ)"""
     var opts: Array = []
     match sheet:
-        "npc_slum_m", "npc_slum_f":
+        "npc_slum_m", "npc_slum_f", "npc_punk":
             opts = ["Not my problem!", "Screw this!", "Run!!", "The hell?!"]
+        "npc_kid_m", "npc_kid_f":
+            opts = ["Mom!!", "Hey!", "Run!"]
         "npc_shop":
             opts = ["Hey!! Stop that!", "Call the cops!", "Whoa!!"]
         "npc_cop":
@@ -260,8 +262,14 @@ func _setup_pose() -> void:
     _pose_sprite = Sprite2D.new()
     _pose_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     _pose_sprite.centered = false
-    # fit: ท่านั่ง = สูง ~50px, ท่านอน = กว้าง ~80px (นอนบนเตียง/ที่นอนให้พอดี)
-    var k := (80.0 / t.get_width()) if pose == "sleep" else (50.0 / t.get_height())
+    # fit ตามประเภทท่า: ยืน = สูงเท่าคนเดิน / นั่ง-คุกเข่า-นอนพื้น = เตี้ยกว่า / นอน = กว้างพอดีเตียง
+    var k: float
+    if pose == "sleep":
+        k = 80.0 / t.get_width()
+    elif pose == "lean" or pose == "stand_wait":
+        k = 62.0 / t.get_height()
+    else:
+        k = 50.0 / t.get_height()
     _pose_sprite.scale = Vector2(k, k)
     _pose_sprite.offset = Vector2(-t.get_width() / 2.0, -t.get_height())
     _pose_base = _pose_sprite.scale

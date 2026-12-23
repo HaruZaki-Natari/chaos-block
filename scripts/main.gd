@@ -30,7 +30,7 @@ func _process(_delta: float) -> void:
         if au != null:
             prompt = "  [SPACE] " + str(au.get("prompt"))
         extra = "  HP %d  $%d%s" % [int(player.get("hp")), int(player.get("money")), prompt]
-    hint.text = "Chaos Block v0.8.6 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v0.8.7 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
 
 
 ## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
@@ -244,7 +244,7 @@ func _anim_test() -> void:
         return
 
     # --- 4) ชีต NPC ทุกเขต: ครบ 4×2 เฟรม + A/B สวนทางจริง (IoU-diff ≥ 0.18 ทุกแถวเดิน) ---
-    for sname in ["npc_slum_m", "npc_slum_f", "npc_shop", "npc_cop", "npc_city"]:
+    for sname in ["npc_slum_m", "npc_slum_f", "npc_shop", "npc_cop", "npc_city", "npc_kid_m"]:
         for r in 3:                              # แถว 0-2 = back/front/side
             var p0 := "res://gen/base/%s_r%dc0.png" % [sname, r]
             var p1 := "res://gen/base/%s_r%dc1.png" % [sname, r]
@@ -442,8 +442,8 @@ func _anim_test() -> void:
         var pn := n as Npc
         if pn != null and pn.pose != "":
             posed.append(pn)
-    if posed.size() < 3:
-        _fail("expected 3 posed NPCs, got %d" % posed.size())
+    if posed.size() < 9:
+        _fail("expected 9 posed NPCs (3 เดิม + 6 ใหม่), got %d" % posed.size())
         return
     for pn2 in posed:
         if pn2._pose_sprite == null or not pn2._pose_sprite.visible:

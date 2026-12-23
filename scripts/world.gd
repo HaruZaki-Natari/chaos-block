@@ -1,0 +1,130 @@
+extends Node2D
+## เมือง P2 — สร้างจากโค้ดทั้งหมด: พื้นถนน+ฟุตบาท+ทางม้าลาย, อาคาร cutaway, ต้นไม้, ของริมถนน
+## สไตล์อ้างอิง: reference/style/* (ไม่ใช่แมพเหลี่ยมโล่ง — มี texture, ของตกแต่ง, เงา, หลายระดับ)
+
+const Building := preload("res://scripts/building.gd")
+
+func _ready() -> void:
+    _ground()
+    _buildings()
+    _trees()
+    _props()
+
+
+## ---------- พื้น (TextureRect ซ้ำ texture = ไม่ต้องวาง tile เป็นแสน node) ----------
+func _surface(path: String, rect: Rect2, z: int = -10) -> void:
+    var t := TextureRect.new()
+    t.texture = load(path)
+    t.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+    t.stretch_mode = TextureRect.STRETCH_TILE
+    t.position = rect.position
+    t.size = rect.size
+    t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    t.z_index = z
+    add_child(t)
+
+
+func _ground() -> void:
+    _surface("res://gen/tile_grass.png", Rect2(-600, -600, 4400, 3400))
+    # ถนนสายหลัก (แนวนอน) + ถนนซอย (แนวตั้ง) = สี่แยก
+    _surface("res://gen/tile_asphalt.png", Rect2(-600, 480, 4400, 280))
+    _surface("res://gen/tile_asphalt.png", Rect2(1360, -600, 280, 3400))
+    # ฟุตบาท (เว้นช่องตรงทางแยก)
+    _surface("res://gen/tile_sidewalk.png", Rect2(-600, 416, 1900, 64))
+    _surface("res://gen/tile_sidewalk.png", Rect2(1700, 416, 2100, 64))
+    _surface("res://gen/tile_sidewalk.png", Rect2(-600, 760, 1900, 64))
+    _surface("res://gen/tile_sidewalk.png", Rect2(1700, 760, 2100, 64))
+    _surface("res://gen/tile_sidewalk.png", Rect2(1296, -600, 64, 1080))
+    _surface("res://gen/tile_sidewalk.png", Rect2(1296, 760, 64, 2040))
+    _surface("res://gen/tile_sidewalk.png", Rect2(1640, -600, 64, 1080))
+    _surface("res://gen/tile_sidewalk.png", Rect2(1640, 760, 64, 2040))
+    # ทางม้าลาย 4 ปากทาง (สีจางตามสไตล์อ้างอิง)
+    _surface("res://gen/tile_crosswalk.png", Rect2(1248, 480, 96, 280), -9)
+    _surface("res://gen/tile_crosswalk.png", Rect2(1656, 480, 96, 280), -9)
+    _surface("res://gen/tile_crosswalk.png", Rect2(1360, 404, 280, 96), -9)
+    _surface("res://gen/tile_crosswalk.png", Rect2(1360, 740, 280, 96), -9)
+    # ลานดิน (เพิ่มลายพื้น ไม่ให้เป็นสีเดียวทั้งแผนที่)
+    _surface("res://gen/tile_dirt.png", Rect2(-600, 950, 760, 520))
+
+
+## ---------- อาคาร (cutaway: เดินเข้าประตู → หลังคาจาง เห็นห้องข้างใน) ----------
+func _buildings() -> void:
+    var specs := [
+        ["house_r0c0", "int_living", Vector2(300, 416), false],
+        ["house_r0c1", "int_shop", Vector2(820, 416), false],
+        ["house_r0c2", "int_storage", Vector2(1880, 416), false],
+        ["house_r0c0", "int_bedroom", Vector2(2420, 416), true],
+    ]
+    for s in specs:
+        var b := Building.new()
+        b.house = s[0]
+        b.interior = s[1]
+        b.position = s[2]
+        b.flip = s[3]
+        add_child(b)
+
+
+## ---------- ต้นไม้ (สวนสาธารณะใต้ถนน + ประดับรอบเมือง) ----------
+func _trees() -> void:
+    _dec("res://gen/parts/tree_oak_l.png", 980, 1180, 270)
+    _dec("res://gen/parts/tree_oak_m.png", 1240, 1270, 210)
+    _dec("res://gen/parts/tree_palm.png", 2060, 1250, 250)
+    _dec("res://gen/parts/tree_pine.png", 430, 1310, 240)
+    _dec("res://gen/parts/tree_bush.png", 1110, 1340, 90)
+    _dec("res://gen/parts/tree_flower.png", 850, 1310, 90)
+    _dec("res://gen/parts/tree_dead.png", 3040, 1210, 180)
+    _dec("res://gen/parts/tree_grass.png", 1520, 1160, 46)
+    _dec("res://gen/parts/tree_grass.png", 1930, 1360, 46)
+    _dec("res://gen/parts/tree_grass.png", 640, 1160, 46)
+    _dec("res://gen/parts/tree_oak_m.png", 2760, 640, 190)
+    _dec("res://gen/parts/tree_bush.png", 2620, 660, 80)
+
+
+## ---------- ของริมถนน (ระบุเซลล์จาก docs/_check_props → gen/props_map_check) ----------
+func _props() -> void:
+    var P := "res://gen/base/"
+    # ไฟถนน + ไฟจราจรที่สี่แยก
+    _dec(P + "prop_r0c4.png", 600, 474, 150)
+    _dec(P + "prop_r0c4.png", 1120, 474, 150)
+    _dec(P + "prop_r0c4.png", 2140, 474, 150)
+    _dec(P + "prop_r0c1.png", 1330, 476, 120)
+    _dec(P + "prop_r0c1.png", 1668, 818, 120)
+    # ฟุตบาทสายหลัก
+    _dec(P + "prop_r0c6.png", 900, 474, 54)       # hydrant
+    _dec(P + "prop_r1c4.png", 760, 472, 56)       # ตู้ไปรษณีย์
+    _dec(P + "prop_r1c11.png", 950, 478, 92)      # ตู้กด (ใช้ได้ภายหลัง)
+    _dec(P + "prop_r1c1.png", 1950, 478, 70)      # ม้านั่ง
+    _dec(P + "prop_r1c9.png", 2440, 476, 60)      # ถังขยะ
+    _dec(P + "prop_r2c1.png", 1760, 474, 64)      # กระถาง
+    _dec(P + "prop_r2c13.png", 2300, 478, 110)   # ตู้โทรศัพท์
+    _dec(P + "prop_r0c9.png", 2080, 404, 84)      # ถังขยะใหญ่ (dumpster) หลังบ้าน slum
+    # ปากทางแยกใต้
+    _dec(P + "prop_r1c6.png", 1440, 744, 36)      # กรวย
+    _dec(P + "prop_r1c6.png", 1500, 744, 36)
+    _dec(P + "prop_r2c11.png", 1344, 818, 46)     # เสาเขตกัน
+    _dec(P + "prop_r2c11.png", 1656, 818, 46)
+    # ลานตะวันออก (ลังไม้ กองกล่อง pallet — กอง clutter ไม่ซ้ำ pattern)
+    _dec(P + "prop_r0c11.png", 2760, 980, 74)
+    _dec(P + "prop_r2c9.png", 2850, 1040, 62)
+    _dec(P + "prop_r2c6.png", 2680, 1050, 52)
+    _dec(P + "prop_r1c13.png", 2960, 900, 96)     # รั้วตาข่าย
+    # ม้านั่งสวน
+    _dec(P + "prop_r1c1.png", 1060, 1230, 70)
+
+
+## วางของตกแต่ง: ย่อสูง target_h, วางกึ่งกลางล่างที่ (x,y)
+func _dec(path: String, x: float, y: float, target_h: float, flip := false) -> void:
+    if not ResourceLoader.exists(path):
+        push_warning("missing dec: " + path)
+        return
+    var t := load(path) as Texture2D
+    var sp := Sprite2D.new()
+    sp.texture = t
+    sp.centered = false
+    sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sp.flip_h = flip
+    var k := target_h / maxf(t.get_height(), 1.0)
+    sp.scale = Vector2(k, k)
+    sp.offset = Vector2(-t.get_width() / 2.0, -t.get_height())
+    sp.position = Vector2(x, y)
+    add_child(sp)

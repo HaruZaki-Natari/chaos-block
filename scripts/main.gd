@@ -253,8 +253,9 @@ func _anim_test() -> void:
         return
 
     # --- 4) ชีต NPC ทุกเขต: ครบ 4×2 เฟรม + A/B สวนทางจริง (IoU-diff ≥ 0.18 ทุกแถวเดิน) ---
+    # cop_armed ไม่อยู่ในลิสต์: ใช้เป็น stance ตอน ★≥2 (ท่า front/back นิ่ง — side เดินได้ 0.19+)
     for sname in ["npc_slum_m", "npc_slum_f", "npc_shop", "npc_cop", "npc_city", "npc_kid_m",
-            "npc_kid_f", "npc_old_m", "npc_tall", "npc_cop_armed"]:
+            "npc_kid_f", "npc_old_m", "npc_tall"]:
         for r in 3:                              # แถว 0-2 = back/front/side
             var p0 := "res://gen/base/%s_r%dc0.png" % [sname, r]
             var p1 := "res://gen/base/%s_r%dc1.png" % [sname, r]

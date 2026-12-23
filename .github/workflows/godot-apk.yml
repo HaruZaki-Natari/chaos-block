@@ -126,23 +126,25 @@ jobs:
           arch: x86_64
           script: |
             set -e
-            pip install --quiet pillow
-            adb install -r build/chaos-block.apk || { echo "::error::render-smoke: adb install failed (ABI/signature?)"; exit 1; }
-            adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp || { echo "::error::render-smoke: am start failed"; exit 1; }
+            echo "::notice::smoke stage=begin"
+            python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
+            echo "::notice::smoke stage=pillow"
+            adb install -r build/chaos-block.apk || { echo "::error::smoke: install failed"; exit 1; }
+            echo "::notice::smoke stage=installed"
+            adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp || { echo "::error::smoke: am start failed"; exit 1; }
+            echo "::notice::smoke stage=started"
             mkdir -p smoke
-            passed=0
             for i in 1 2 3 4; do
               sleep 12
-              adb exec-out screencap -p > smoke/godot.png || { echo "::error::render-smoke: screencap failed"; exit 1; }
+              adb exec-out screencap -p > smoke/godot.png || { echo "::error::smoke: screencap failed"; exit 1; }
               rc=0
               python3 tools/render_smoke_check.py smoke/godot.png || rc=$?
-              if [ "$rc" = "0" ]; then passed=1; break; fi
-              if [ "$rc" = "1" ]; then exit 1; fi
+              echo "::notice::smoke stage=check$i rc=$rc"
+              if [ "$rc" = "0" ]; then echo "::notice::smoke stage=PASS"; exit 0; fi
+              if [ "$rc" = "1" ]; then echo "::error::smoke: fatal check failed"; exit 1; fi
             done
-            if [ "$passed" != "1" ]; then
-              echo "::error::render-smoke: screen still blank after 4 tries (v1.0-style regression)"
-              exit 1
-            fi
+            echo "::error::smoke: screen still blank after 4 tries (v1.0-style regression)"
+            exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

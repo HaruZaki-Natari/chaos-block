@@ -157,7 +157,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v$(sed -n 's/^version = "\(.*\)\.0"/\1/p' Cargo.toml | head -1)"
+          TAG="v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1 | sed 's/\.0$//')"
           cp chaos-block.apk chaos-block-legacy-rust.apk
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" chaos-block-legacy-rust.apk --clobber

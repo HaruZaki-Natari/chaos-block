@@ -34,7 +34,7 @@ func _process(_delta: float) -> void:
         if wl > 0:
             stars = "  WANTED " + ["", "★", "★★", "★★★"][clampi(wl, 0, 3)]
         extra = "  HP %d  $%d%s%s" % [int(player.get("hp")), int(player.get("money")), prompt, stars]
-    hint.text = "Chaos Block v1.0 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v1.0.1 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
 
 
 ## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
@@ -47,7 +47,7 @@ func _build_minimap() -> void:
 ## ---------- Post FX: vignette + grade + grain (ทั้งจอ) ----------
 func _build_post() -> void:
     var layer := CanvasLayer.new()
-    layer.layer = 5
+    layer.layer = 1                      # v1.0.1: ใต้ UI (layer2) — HUD ไม่โดนทับ
     add_child(layer)
     var rect := ColorRect.new()
     rect.color = Color(1, 1, 1, 1)
@@ -118,6 +118,7 @@ func _spawn_loot(prop: UsableProp) -> void:
 ## ---------- ร้านค้า (ตู้กด) ----------
 func _build_shop() -> void:
     _shop_layer = CanvasLayer.new()
+    _shop_layer.layer = 2                # เหนือ post FX — ร้านค้าไม่โดนม่านขาว
     _shop_layer.visible = false
     add_child(_shop_layer)
     var panel := PanelContainer.new()

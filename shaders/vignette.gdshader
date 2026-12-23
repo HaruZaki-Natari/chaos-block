@@ -13,10 +13,14 @@ void fragment() {
     vec4 col = COLOR;
     vec2 c = UV - 0.5;
     // smoothstep เริ่มช้า (0.46) จบเลยจอ (1.08) = ขอบไม่เป็นวงดำรอบจอ
-    float vig = smoothstep(0.46, 1.08, length(c)) * strength;
+    float s = smoothstep(0.46, 1.08, length(c));
+    float vig = s * strength;
     vec3 rgb = col.rgb * grade;
     // ผสมไปหาโทนอุ่นอมน้ำตาลเบาๆ แทนการคูณดำ = เงานุ่มสไตล์เกม
     rgb = mix(rgb, rgb * vec3(0.72, 0.66, 0.62) + vec3(0.015, 0.010, 0.006), vig);
-    rgb += (hash(UV * 900.0 + fract(TIME) * 37.0) - 0.5) * grain;
-    COLOR = vec4(rgb, col.a);
+    // v1.0.1: กลางจอต้อง "โปร่งใส" — alpha จากเกรนบางๆ + ขอบค่อยๆ ทึบเป็นเงาอุ่น
+    // (เดิม col.a=1 เสมอ = ม่านขาวทับทั้งเกม จอครีมเปล่าบนมือถือ)
+    float a = max(grain, s * 0.55);
+    a += (hash(UV * 900.0 + fract(TIME) * 37.0) - 0.5) * grain * 2.0;
+    COLOR = vec4(rgb, clamp(a, 0.0, 1.0));
 }

@@ -110,6 +110,44 @@ jobs:
           ls -la build/
           test -s build/chaos-block.apk
 
+      # v1.0.1: พิสูจน์ว่าเกม "แสดงผลจริง" บนจอ — จับ regression จอขาว/จอครีมเปล่า
+      # (headless ผ่านเสมอแต่ render จริงอาจพัง — v1.0 เคยหลุดมือไป)
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot emulator + launch game + screenshot check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            set -e
+            adb install -r build/chaos-block.apk
+            adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp
+            sleep 25
+            mkdir -p smoke
+            adb exec-out screencap -p > smoke/godot.png
+            pip install --quiet pillow
+            python3 - <<'PYEOF'
+            from PIL import Image, ImageStat
+            import subprocess
+            out = subprocess.run(["adb", "shell", "dumpsys", "window"], capture_output=True, text=True).stdout
+            if "com.haruzaki.chaosblock" not in out:
+                raise SystemExit("::error::render-smoke FAIL: game not in foreground (crashed or not launched)")
+            im = Image.open("smoke/godot.png").convert("RGB")
+            st = ImageStat.Stat(im)
+            std = sum(st.stddev) / 3.0
+            mean = sum(st.mean) / 3.0
+            print(f"render-smoke mean={mean:.1f} std={std:.1f} size={im.size}")
+            if std < 6.0:
+                raise SystemExit(f"::error::render-smoke FAIL: screen nearly uniform (std={std:.1f}) - blank-screen regression!")
+            print("render-smoke PASS")
+            PYEOF
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

@@ -12,6 +12,8 @@ func _ready() -> void:
     _props()
     _npcs()
     _animals()
+    _traffic()
+    _ambience()
     _lighting()
 
 
@@ -241,6 +243,34 @@ func _npcs() -> void:
     _npc("npc_old_m", Vector2(1370, 1256), {"pose": "kneel"})          # คุกเข่าทำสวน
     _npc("npc_shop", Vector2(700, 796), {"pose": "sit_hug"})           # กอดเข่านั่งฟุตบาทใต้
     _npc("npc_cop", Vector2(1250, 456), {"pose": "stand_wait"})        # ยืนดูนาฬิการอสัญญาณไฟ
+    # คนเดินเพิ่ม (v1.0): เด็กหญิง/แก่/หนุ่มสูง — ชีตผ่าน stride gate ทั้งคู่
+    _npc("npc_kid_f", Vector2(1856, 470), {"scale_k": 0.68})
+    _npc("npc_old_m", Vector2(1050, 474))
+    _npc("npc_tall", Vector2(760, 474))
+
+
+## ---------- system3: การจราจร — รถวิ่งบนถนนหลัก (ชนิดรถตามเขต) ----------
+func _traffic() -> void:
+    # ครึ่งตะวันตก ( downtown/ร้าน ) = รถทันสมัย, ครึ่งตะวันออก (สลัม/ชานเมือง ) = เก่า/บรรทุก
+    _mk_traffic("res://gen/car_sedan.png", 400.0, 1)       # เลนล่าง → ไปขวา
+    _mk_traffic("res://gen/car_taxi.png", 1500.0, 1)
+    _mk_traffic("res://gen/car_jalopy.png", 2600.0, 1)
+    _mk_traffic("res://gen/car_sport.png", 900.0, 0)       # เลนบน → ไปซ้าย
+    _mk_traffic("res://gen/car_van.png", 3300.0, 0)
+
+
+func _mk_traffic(path: String, x: float, lane_i: int) -> void:
+    var c := TrafficCar.new()
+    c.tex_path = path
+    c.lane = lane_i
+    c.dir = -1.0 if lane_i == 0 else 1.0
+    c.position = Vector2(x, float(TrafficCar.LANES[lane_i]))
+    add_child(c)
+
+
+## ---------- system5: บรรยากาศ (ใบไม้/ฝุ่น + ฝูงนก) ----------
+func _ambience() -> void:
+    add_child(Ambience.new())
 
 func _npc(sheet_name: String, pos: Vector2, opts: Dictionary = {}) -> void:
     var n := Npc.new()

@@ -9,6 +9,8 @@ var stamina := 100.0
 var money := 25
 var inventory := {}
 var active_usable: UsableProp = null
+var wanted := 0            # system4: ดาวต้องการ (0-3) — มีพยานเห็นอาชญากรรม = +1
+var _wanted_t := 0.0
 
 var _last_view_side := true
 var _zone: Area2D = null
@@ -49,14 +51,20 @@ func _ready() -> void:
     rig.set_view(true)
     rig.set_weapon("")
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+    # system4: wanted หมดอายุทีละดาวเมื่อเวลาผ่าน (ไม่ก่ออาชญากรรมต่อ)
+    if wanted > 0:
+        _wanted_t -= delta
+        if _wanted_t <= 0.0:
+            wanted -= 1
+            _wanted_t = 22.0
     var dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
     velocity = dir * SPEED
     move_and_slide()
     _drive_rig(dir)
     # ฝุ่นเท้าตอนเดิน
     if velocity.length() > 40.0:
-        _step_t -= _delta
+        _step_t -= delta
         if _step_t <= 0.0:
             _step_t = 0.3
             Vfx.spawn(get_tree().current_scene, global_position + Vector2(0, 34), "step")
@@ -71,6 +79,18 @@ func _physics_process(_delta: float) -> void:
             # system2: เสียงโจมตี/ทำลายของ = NPC พยานแถวนั้นรู้หมด + สัตว์ตกใจ
             get_tree().call_group("npc", "on_attack", global_position)
             get_tree().call_group("animal", "startle", global_position)
+            # system4: มีพยาน (NPC ไม่นั่ง/นอน ภายในระยะเห็น) = wanted +1
+            for n in get_tree().get_nodes_in_group("npc"):
+                var nn := n as Npc
+                if nn != null and nn.pose == "" and nn.global_position.distance_to(global_position) < 470.0:
+                    add_wanted(1)
+                    break
+
+
+func add_wanted(n: int = 1) -> void:
+    """เพิ่มดาวต้องการ (cap 3) + ต่อเวลา decay"""
+    wanted = clampi(wanted + n, 0, 3)
+    _wanted_t = 22.0
 
 func facing_dir() -> float:
     return 1.0 if rig == null or rig.facing >= 0 else -1.0

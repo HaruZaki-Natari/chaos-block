@@ -1,4 +1,18 @@
-# v0.7
+# v1.0
+
+First full **Godot 4** release — the build you can actually install and play on Android.
+
+- **Traffic & carjacking**: cars cruise both lanes of the main road with district-matched models; pull one over with SPACE, the fleeing driver panics, and you take the wheel (arrows steer speed and lanes, SPACE exits)
+- **Wanted system**: witnessed crimes raise up to ★★★ — police chase faster per star, draw pistols at ★★, and strike when they catch you; stars decay if you lie low
+- **Living atmosphere**: drifting leaves and dust follow you through every district, and bird flocks cross the sky overhead
+- **Four new walkers** pass the CI stride gate: a girl, an elderly man, a tall stranger, and the armed officer (pistol welded in-frame in all 16 cells)
+- **Godot Android APK** is built automatically by CI and attached to this release (arm64, ~100 MB) alongside the legacy Rust build
+
+**Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
+
+## History
+
+### v0.7
 
 - Weapons held by the body itself: bat, blade and gun walk/idle/aim frames are generated images (one consistent character per gender, anchored sheets), replacing floating procedural arms for good
 - Female body proportions improved (feminine figure), all female sheets chained from a single master for cross-direction consistency

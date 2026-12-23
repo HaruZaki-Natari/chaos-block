@@ -3,15 +3,17 @@ name: Godot APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   godot-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -115,3 +117,25 @@ jobs:
           path: build/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Attach APK to GitHub Release (on tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="${GITHUB_REF_NAME}"
+          # รอ release จาก android.yml (สร้างจาก Cargo version) สูงสุด 12 นาที
+          for i in $(seq 1 48); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            sleep 15
+          done
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/chaos-block.apk --clobber
+          else
+            # fallback: สร้างเอง (android.yml อาจยังไม่ถึง)
+            gh release create "$TAG" build/chaos-block.apk \
+              --target "$GITHUB_SHA" --title "Chaos Block $TAG" \
+              --notes-file docs/RELEASE_NOTES.md
+          fi
+          echo "Godot APK attached to release $TAG"

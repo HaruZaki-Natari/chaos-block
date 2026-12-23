@@ -44,6 +44,8 @@ pub struct Actor {
     pub fleeing: bool,
     pub event: bool,
     pub job_target: bool,
+    /// Counts down while bending over to pick something up.
+    pub use_t: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -215,7 +217,7 @@ impl Game {
     }
 
     fn make_actor(id: u32, kind: Kind, pos: Vec2, look: Look, weapon: usize, hp: f32) -> Actor {
-        Actor { id, kind, pos, vel: Vec2::ZERO, facing: 1.57, hp, max_hp: hp, look, weapon, cooldown: 0.0, swing: 0.0, flash: 0.0,
+        Actor { id, kind, pos, vel: Vec2::ZERO, facing: 1.57, hp, max_hp: hp, look, weapon, cooldown: 0.0, swing: 0.0, use_t: 0.0, flash: 0.0,
             stun: 0.0, down: 0.0, walk: 0.0, think: 0.0, goal: pos, target: None, fleeing: false, event: false, job_target: false }
     }
 
@@ -656,6 +658,7 @@ impl Game {
 
     /// Runs the contextual action. Shop and Talk are handled by the UI.
     pub fn interact(&mut self, c: Context) {
+        if matches!(c, Context::Pickup(_) | Context::Search(_) | Context::Rob(_)) { self.actors[0].use_t = 0.5; }
         match c {
             Context::Car(i) => self.enter(i),
             Context::Pickup(i) if i < self.drops.len() => {
@@ -848,7 +851,7 @@ impl Game {
         if !self.world.blocked(a.pos.x + step.x, a.pos.y, 8.0) { a.pos.x += step.x; } else { a.goal = a.pos; }
         if !self.world.blocked(a.pos.x, a.pos.y + step.y, 8.0) { a.pos.y += step.y; } else { a.goal = a.pos; }
         a.vel *= (1.0 - 10.0 * dt).max(0.0);
-        a.cooldown -= dt; a.swing -= dt; a.flash -= dt; a.stun -= dt; a.down -= dt; a.think -= dt;
+        a.cooldown -= dt; a.swing -= dt; a.use_t -= dt; a.flash -= dt; a.stun -= dt; a.down -= dt; a.think -= dt;
     }
 
     fn update_cars(&mut self, c: &Controls, dt: f32) {

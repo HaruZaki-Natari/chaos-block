@@ -2,6 +2,7 @@
 mod audio;
 mod data;
 mod events;
+mod furniture;
 mod game;
 mod model;
 mod render;
@@ -12,6 +13,7 @@ mod prop_sprite_data;
 mod sprites;
 mod tutorial;
 mod ui;
+mod weapon_art;
 mod world;
 
 use macroquad::prelude::*;

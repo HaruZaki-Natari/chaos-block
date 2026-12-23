@@ -1,3 +1,16 @@
+Characters, weapons and interiors rebuilt.
+
+- Characters re-cut from the reference sheets: whole bodies, working walk cycles, big portraits in the menu and creator
+- Vehicles and trees re-cut without the blue backdrop
+- Each weapon family moves its own way (fists, swing, heavy, stab, pistol, long gun, launcher, thrown, flame); bats use the hand-drawn 6-frame swing
+- Four-room houses and shops with furniture, walls with height, hats on police, guards and gangs
+
+**Install:** this build is signed with a one-off key. Uninstall the older build first (this removes saves).
+
+## History
+
+### v0.4
+
 District-style pixel-art release: every surface has a home.
 
 - District tileset: walls, windows, doors, floors and ground are generated pixel-by-pixel with a distinct style per district (log cabin, brick pavilion, military concrete, cream stucco, glass tower, wood siding, corrugated metal, patched plywood, container ribs) — `tools/make_tiles.py`

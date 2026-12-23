@@ -7,7 +7,7 @@ pub const H: usize = 150;
 const CELL: usize = 50;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Tile { Grass, Road, Sidewalk, Floor, Concrete, Sand, Water, Wall, Window, Door, Fence, Rubble, Tree }
+pub enum Tile { Grass, Road, Sidewalk, Floor, TileFloor, Concrete, Sand, Water, Wall, Window, Door, Fence, Rubble, Tree }
 
 impl Tile {
     pub fn solid(self) -> bool { matches!(self, Tile::Water | Tile::Wall | Tile::Window | Tile::Door | Tile::Fence | Tile::Tree) }
@@ -42,12 +42,13 @@ pub fn district_at(x: f32, y: f32) -> District {
 pub enum PropKind {
     Trash, Dumpster, Barrel, GasTank, Crate, Chair, Table, Sign, Cone, Extinguisher, Broom, Hydrant,
     Safe, Register, PunchBag, Treadmill, Weights, Bookshelf, Vending, Workbench,
+    Bed, Sofa, Fridge, Stove, Counter, Toilet, Bathtub, Tv, Plant, Shelf,
 }
 
 impl PropKind {
     pub fn hp(self) -> f32 {
         use PropKind::*;
-        match self { Safe => 220.0, Dumpster | Vending => 120.0, Barrel | GasTank => 20.0, PunchBag | Treadmill | Weights | Workbench => 90.0, Register => 50.0, _ => 25.0 }
+        match self { Safe => 220.0, Dumpster | Vending => 120.0, Barrel | GasTank => 20.0, PunchBag | Treadmill | Weights | Workbench => 90.0, Register => 50.0, Bed | Sofa | Fridge | Stove | Counter | Toilet | Bathtub | Shelf => 70.0, _ => 25.0 }
     }
     /// Weapon obtained by picking this prop up.
     pub fn pickup(self) -> Option<&'static str> {
@@ -142,6 +143,46 @@ impl World {
         }
     }
 
+    /// A large four-room building: kitchen and bathroom on top, living room and bedroom
+    /// below (shops get sales floor, storage and office instead).
+    fn house(&mut self, rng: &mut Rng, x: usize, y: usize, w: usize, h: usize, shop: bool) {
+        use PropKind::*;
+        self.building(rng, x, y, w, h);
+        let (mx, my) = (w / 2 + 1, h / 2);
+        for i in 1..w - 1 { self.set(x + i, y + my, Tile::Wall); }
+        for j in 1..h - 1 { self.set(x + mx, y + j, Tile::Wall); }
+        // two-tile doorways in every partition, and a second front door
+        for d in 0..2 {
+            self.set(x + mx / 2 + d, y + my, Tile::Floor);
+            self.set(x + (mx + w) / 2 + d - 1, y + my, Tile::Floor);
+            self.set(x + mx, y + my / 2 + d, Tile::Floor);
+            self.set(x + mx, y + (my + h) / 2 + d - 1, Tile::Floor);
+        }
+        self.set(x + mx / 2, y + h - 1, Tile::Door);
+        self.set(x + mx / 2 + 1, y + h - 1, Tile::Floor);
+        // (left, top, width, height) of the four interiors
+        let rooms = [(1, 1, mx - 1, my - 1), (mx + 1, 1, w - mx - 2, my - 1),
+                     (1, my + 1, mx - 1, h - my - 2), (mx + 1, my + 1, w - mx - 2, h - my - 2)];
+        for (n, (rx, ry, rw, rh)) in rooms.into_iter().enumerate() {
+            let tiled = !shop && n < 2;
+            if tiled || (shop && n == 0) {
+                for j in 0..rh { for i in 0..rw { if self.get((x + rx + i) as i32, (y + ry + j) as i32) == Tile::Floor { self.set(x + rx + i, y + ry + j, Tile::TileFloor); } } }
+            }
+            let (r, b) = (rw - 1, rh - 1);
+            let items: Vec<(PropKind, usize, usize)> = match (shop, n) {
+                (false, 0) => vec![(Fridge, 0, 0), (Stove, 1, 0), (Counter, 2, 0), (Table, 2, b / 2 + 1), (Chair, 1, b / 2 + 1), (Chair, 3, b / 2 + 1), (Trash, r, b)],
+                (false, 1) => vec![(Toilet, 1, 0), (Bathtub, r, 1), (Shelf, 0, b)],
+                (false, 2) => vec![(Sofa, 1, b - 1), (Tv, 1, 0), (Table, 1, b / 2), (Plant, 0, b), (Bookshelf, r, 0)],
+                (false, _) => vec![(Bed, r, 1), (Shelf, 0, 0), (Table, r - 2, 0), (Plant, r, b)],
+                (true, 0) => vec![(Shelf, 0, 0), (Shelf, 1, 0), (Shelf, 2, 0), (Vending, r, 0), (Counter, 1, b - 1), (Register, 2, b - 1)],
+                (true, 1) => vec![(Crate, 0, 0), (Crate, 1, 0), (Crate, r, 0), (Crate, r, 1), (Shelf, r, b)],
+                (true, 2) => vec![(Table, 1, 1), (Chair, 2, 1), (Sofa, 1, b), (Tv, r - 1, 0), (Plant, 0, 0)],
+                (true, _) => vec![(Table, 1, b - 1), (Chair, 1, b), (Safe, r, b), (Bookshelf, r, 0), (Extinguisher, 0, 0)],
+            };
+            for (k, i, j) in items { self.prop(k, x + rx + i.min(r), y + ry + j.min(b)); }
+        }
+    }
+
     pub fn generate(seed: u64) -> World {
         use PropKind::*;
         let mut rng = Rng(seed | 1);
@@ -170,6 +211,15 @@ impl World {
                             for j in 4..12 { for i in 4..14 { w.set(bx + i, by + j, Tile::Water); } }
                         }
                         for _ in 0..3 { let (i, j) = (rng.below(span), rng.below(spanh)); w.prop(Trash, bx + i, by + j); }
+                    }
+                    District::Rich | District::Suburbs | District::Downtown | District::Slums
+                        if bi != 0 && !(*d == District::Downtown && bi == 3) =>
+                    {
+                        // stop short of the shore so the front doors never open into the sea
+                        let tall = (spanh - 2).min(H - 4 - (by + 1));
+                        w.house(&mut rng, bx + 1, by + 1, span - 2, tall, *d == District::Downtown);
+                        w.prop(Dumpster, bx, by + spanh - 2);
+                        w.prop(if rng.below(2) == 0 { Cone } else { Sign }, bx + rng.below(span), by + spanh - 1);
                     }
                     _ => {
                         let (bw, bh) = match d { District::Slums => (6, 6), District::Downtown | District::Industrial => (8, 8), _ => (7, 7) };
@@ -236,6 +286,21 @@ mod tests {
         assert!(!w.blocked(w.spawn.0, w.spawn.1, 8.0));
         assert_eq!(w.stores.len(), 6);
         for s in &w.stores { assert!(!w.blocked(s.x, s.y, 4.0)); }
+    }
+    #[test]
+    fn every_room_of_a_house_can_be_reached() {
+        let w = World::generate(7);
+        let (mut seen, mut todo) = (vec![false; W * H], vec![((w.spawn.0 / TILE) as i32, (w.spawn.1 / TILE) as i32)]);
+        while let Some((x, y)) = todo.pop() {
+            if x < 0 || y < 0 || x >= W as i32 || y >= H as i32 { continue; }
+            let i = y as usize * W + x as usize;
+            let t = w.tiles[i];
+            if seen[i] || (t.solid() && t != Tile::Door) { continue; }
+            seen[i] = true;
+            todo.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+        }
+        let shut = w.tiles.iter().enumerate().filter(|(i, t)| **t == Tile::TileFloor && !seen[*i]).count();
+        assert_eq!(shut, 0);
     }
     #[test]
     fn walls_break_into_rubble() {

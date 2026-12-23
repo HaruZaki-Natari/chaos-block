@@ -348,8 +348,8 @@ pub fn creator(st: &mut Creator, look: &mut Look, input: &Input, sounds: &mut Ve
     let edit = if portrait { Rect::new(pad, preview.bottom() + pad, sw - 2.0 * pad, sh - preview.bottom() - 190.0 * s) }
         else { Rect::new(preview.right() + pad, pad, sw - preview.right() - 2.0 * pad, sh - 100.0 * s) };
     panel(preview, false);
-    let u = (preview.h / 34.0).min(preview.w / 24.0);
-    let pose = Pose { facing: [1.57, 3.14, -1.57, 0.0][st.facing], time, dirt: if st.dirt { 1.0 } else { 0.0 }, pack: 0.3, flash: st.damage && (time * 3.0).fract() < 0.3, ..Default::default() };
+    let u = (preview.h / 60.0).min(preview.w / 32.0);
+    let pose = Pose { facing: [1.57, 3.14, -1.57, 0.0][st.facing], time, dirt: if st.dirt { 1.0 } else { 0.0 }, pack: 0.3, portrait: st.facing == 0, flash: st.damage && (time * 3.0).fract() < 0.3, ..Default::default() };
     let mut shown = look.clone();
     if st.damage { shown.opt[S_FACE] = 3; }
     character(&shown, &pose, vec2(preview.x + preview.w / 2.0, preview.y + preview.h * 0.76), u);

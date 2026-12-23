@@ -4,9 +4,9 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 
 ![Gameplay](docs/screenshots/play.png)
 
-| Menu (v0.4 build) | Character creator |
+| Menu (v0.5 build) | Character creator |
 |---|---|
-| ![Menu v0.4](docs/screenshots/v04.png) | ![Creator](docs/screenshots/creator.png) |
+| ![Menu v0.5](docs/screenshots/v05.png) | ![Creator](docs/screenshots/creator.png) |
 
 ## Play on Android
 
@@ -26,6 +26,12 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 | Info line (cash/LV/clock) | Tap to show or hide the FPS readout |
 
 Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for touch.
+
+## What is in v0.5
+
+- Characters re-cut from the reference sheets with whole bodies and working walk cycles
+- Per-weapon attack animations (`src/weapon_art.rs`)
+- Furnished multi-room houses and walls with height (`src/furniture.rs`)
 
 ## What is in v0.4
 
@@ -53,7 +59,7 @@ Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for tou
 This is an early prototype.
 
 - The map is 150 x 150 tiles, far smaller than a full open world.
-- Tiles, interiors and most props are still drawn by code; characters, vehicles, trees and street props use reference-based sprites (see `docs/ART_BIBLE.md`).
+- Tiles, furniture, weapons and most props are drawn by code; characters, vehicles, trees and street props use reference-based sprites (see `docs/ART_BIBLE.md`).
 - NPC AI is basic and has no path finding.
 - Frame-by-frame animation covers walking, attacking, carrying, idling and downed actors; vaulting, door kicks and reloads still use lightweight motion.
 - Flashbang, EMP and stun effects are simplified.

@@ -23,77 +23,36 @@ impl View {
     pub fn line(&self, a: Vec2, b: Vec2, t: f32, c: Color) { let (a, b) = (self.pt(a), self.pt(b)); draw_line(a.x, a.y, b.x, b.y, t * self.zoom, c); }
 }
 
-pub struct Pose { pub facing: f32, pub walk: f32, pub swing: f32, pub weapon: usize, pub crouch: bool, pub flash: bool, pub time: f32, pub pack: f32, pub dirt: f32, pub reload: bool }
+pub struct Pose { pub facing: f32, pub walk: f32, pub swing: f32, pub weapon: usize, pub crouch: bool, pub flash: bool, pub time: f32, pub pack: f32, pub dirt: f32, pub reload: bool, pub use_t: f32, pub portrait: bool }
 
 impl Default for Pose {
-    fn default() -> Self { Pose { facing: 1.57, walk: 0.0, swing: 0.0, weapon: 0, crouch: false, flash: false, time: 0.0, pack: 0.0, dirt: 0.0, reload: false } }
+    fn default() -> Self { Pose { facing: 1.57, walk: 0.0, swing: 0.0, weapon: 0, crouch: false, flash: false, time: 0.0, pack: 0.0, dirt: 0.0, reload: false, use_t: 0.0, portrait: false } }
 }
 
-/// Draws one character. `o` is the feet position and `u` the size of one art pixel.
+/// Draws one character. `o` is the feet position and `u` the size of one unit on screen.
 pub fn character(look: &Look, pose: &Pose, o: Vec2, u: f32) {
-    let col = |s: usize| hex(SWATCHES[look.col[s] as usize]);
-    let skin = hex(SKINS[look.col[S_SKIN] as usize]);
-    let dark = hex(0x15121a);
-    let broad = look.opt[S_BUILD] as f32 - 1.0;
-    let step = if pose.walk > 0.0 { pose.walk.sin() } else { 0.0 };
-    let bob = if pose.walk > 0.0 { (pose.walk * 2.0).sin().abs() } else { (pose.time * 2.5).sin() * 0.3 };
-    let crouch = if pose.crouch { 2.0 } else { 0.0 };
-    draw_ellipse(o.x, o.y, 6.0 * u, 2.5 * u, 0.0, Color::new(0.0, 0.0, 0.0, 0.35));
-
-    let tw = 8.0 + broad * 2.0;
-    let torso_y = -12.0 + crouch;
-    let top = col(S_TOP);
-    let kind = look.opt[S_TOP];
-    // v0.3: ลำตัว/หัว/ขาจากรีเฟอเรนซ์สไปรต์ (assets/characters.png)
-    //       แขนถืออาวุธ + อาวุธยังคงวาดแบบ procedural ด้านล่างเหมือนเดิม
+    draw_ellipse(o.x, o.y, 8.0 * u, 3.2 * u, 0.0, Color::new(0.0, 0.0, 0.0, 0.35));
+    // A short lunge toward the target sells every attack.
+    let lunge = if pose.swing > 0.0 { Vec2::from_angle(pose.facing) * (crate::weapon_art::progress(pose) * std::f32::consts::PI).sin() * 3.0 * u } else { Vec2::ZERO };
+    let o = o + lunge;
+    let armed = !pose.portrait && pose.use_t <= 0.0 && !crate::weapon_art::uses_bat_frames(pose);
+    let behind = pose.facing.sin() < -0.4;
+    if armed && behind { crate::weapon_art::draw(look, pose, o, u); }
     crate::sprites::body(look, pose, o, u);
-
-    // Arms aim independently of the body; melee swings wind up, strike and recover.
-    let w = &WEAPONS[pose.weapon];
-    let shoulder = o + vec2(0.0, torso_y + 2.5 - bob * 0.5) * u;
-    let swing = if pose.swing > 0.0 && w.class == Class::Melee { let t = 1.0 - (pose.swing / 0.3).min(1.0); if t < 0.25 { -1.6 * t * 4.0 } else { -1.6 + 2.8 * ((t - 0.25) / 0.45).min(1.0) } } else { 0.0 };
-    let recoil = if pose.swing > 0.0 && w.class != Class::Melee { (pose.swing / 0.3).min(1.0) * 2.0 } else { 0.0 };
-    let armed = pose.weapon != 0;
-    if armed {
-    for k in [-1.0f32, 1.0] {
-        let from = shoulder + vec2(k * (tw / 2.0 + 0.5), 0.0) * u;
-        let main = k > 0.0;
-        let angle = if armed && (main || w.class != Class::Melee) { pose.facing + swing - if pose.reload && main { 0.55 } else { 0.0 } } else { 1.57 - k * 0.15 + step * k * 0.5 };
-        let len = if main { 6.0 - recoil } else { 5.0 };
-        let dir = vec2(angle.cos(), angle.sin());
-        let hand = from + dir * len * u;
-        let sleeve = if kind == 1 { skin } else { top };
-        draw_line(from.x, from.y, hand.x, hand.y, 4.2 * u, dark);
-        draw_line(from.x, from.y, hand.x, hand.y, 2.6 * u, if pose.flash { WHITE } else { sleeve });
-        if look.opt[S_MARKS] == 4 && kind <= 1 { let m = from.lerp(hand, 0.6); draw_rectangle(m.x - u, m.y - u, 2.0 * u, 2.0 * u, hex(0x2f5a6a)); }
-        let glove = match look.opt[S_GLOVES] { 1 => hex(0x3a2a20), 2 => hex(0xe8e0d0), 3 => hex(0x9aa4b0), _ => skin };
-        draw_rectangle(hand.x - 1.5 * u, hand.y - 1.5 * u, 3.0 * u, 3.0 * u, glove);
-        if look.opt[S_JEWEL] != 0 && main == (look.opt[S_JEWEL] != 1) { let m = from.lerp(hand, 0.8); draw_rectangle(m.x - u, m.y - u, 2.0 * u, 2.0 * u, hex(0xf0c840)); }
-        if main && pose.weapon != 0 { held(pose.weapon, hand, dir, u); }
-    }
+    if armed && !behind { crate::weapon_art::draw(look, pose, o, u); }
+    // Headgear marks out police, guards and gang members.
+    if look.opt[S_HAT] != 0 && !pose.portrait && pose.use_t <= 0.0 {
+        let c = if pose.flash { WHITE } else { hex(SWATCHES[look.col[S_HAT] as usize]) };
+        draw_rectangle(o.x - 7.5 * u, o.y - 41.0 * u, 15.0 * u, 7.0 * u, hex(0x15121a));
+        draw_rectangle(o.x - 6.5 * u, o.y - 40.0 * u, 13.0 * u, 5.0 * u, c);
+        let brim = pose.facing.cos() * 4.0;
+        draw_rectangle(o.x - 6.5 * u + brim * u, o.y - 35.5 * u, 13.0 * u, 1.8 * u, hex(0x15121a));
     }
     // Grime and blood accumulate on the body.
     let spots = (pose.dirt * 8.0) as usize;
     for i in 0..spots {
-        let (x, y) = (((i * 37) % 9) as f32 - 4.0, ((i * 53) % 17) as f32 - 16.0);
+        let (x, y) = (((i * 37) % 9) as f32 - 4.0, ((i * 53) % 17) as f32 - 18.0);
         draw_rectangle(o.x + x * u, o.y + y * u, 1.5 * u, 1.5 * u, if i % 2 == 0 { hex(0x8a1c20) } else { hex(0x4a3a28) });
-    }
-}
-
-fn held(weapon: usize, hand: Vec2, dir: Vec2, u: f32) {
-    let w = &WEAPONS[weapon];
-    let (len, thick, color) = match w.class {
-        Class::Gun => (4.0 + (w.range / 90.0), 2.4, 0x3a3e48),
-        Class::Launcher => (11.0, 4.0, 0x4f6a3a),
-        Class::Flame => (8.0, 3.0, 0xb8503a),
-        Class::Thrown => (2.5, 3.0, 0x6fae6a),
-        Class::Melee => (w.range / 6.0, if w.weight > 4.0 { 3.0 } else { 1.8 }, if w.name.contains("Bat") || w.name.contains("Broom") { 0xb0844a } else { 0xc8d0da }),
-    };
-    let end = hand + dir * len * u;
-    draw_line(hand.x, hand.y, end.x, end.y, (thick + 1.4) * u, hex(0x15121a));
-    draw_line(hand.x, hand.y, end.x, end.y, thick * u, hex(color));
-    if w.name.contains("Axe") || w.name.contains("Sledge") || w.name.contains("Sign") || w.name.contains("Chair") {
-        draw_rectangle(end.x - 3.0 * u, end.y - 3.0 * u, 6.0 * u, 6.0 * u, hex(if w.name.contains("Sign") { 0xd83232 } else { 0x8a929c }));
     }
 }
 
@@ -104,7 +63,7 @@ fn tile(v: &View, g: &Game, tx: i32, ty: i32) {
     let (x, y) = (tx as f32 * TILE, ty as f32 * TILE);
     let h = hash(tx, ty) >> 7;
     let base = |c: u32| { let c = shade(hex(c), 0.96 + (h % 8) as f32 * 0.01); v.rect(x, y, TILE, TILE, c); c };
-    let p = v.pt(vec2(x, y)); // จอซ้ายบนของไทล์ (เผื่อ seam)
+    let p = v.pt(vec2(x, y)); // top-left on screen
     match t {
         Tile::Grass => { crate::sprites::tile(if h & 1 == 0 { T_GRASS } else { T_GRASS2 }, p, v.zoom); }
         Tile::Road => {
@@ -118,41 +77,81 @@ fn tile(v: &View, g: &Game, tx: i32, ty: i32) {
         Tile::Sand => { crate::sprites::tile(T_SAND, p, v.zoom); }
         Tile::Floor => {
             // v0.4: พื้นในบ้านตามเขต — หรู/เมือง/ทหาร → กระเบื้อง, ที่อื่น → ไม้
-            let fancy = matches!(district_at(x, y), District::Rich | District::Downtown | District::Military);
+            let fancy = matches!(district_at(x, y), District::Military);
             crate::sprites::tile(if fancy { T_FLOOR_TILE } else { T_FLOOR_WOOD }, p, v.zoom);
         }
         Tile::Water => { base(0x2f6fb0); let o = ((g.time * 1.5 + (h % 7) as f32).sin() * 4.0) + 8.0; v.rect(x + o, y + 8.0, 10.0, 2.0, hex(0x6fb0e0)); }
-        Tile::Wall | Tile::Window | Tile::Door => {
-            // v0.4: ผนัง/หน้าต่าง/ประตูจาก tileset — คนละสไตล์ต่อเขต (district_at)
-            let d = district_at(x, y) as usize;
-            let sub = match t { Tile::Window => 1, Tile::Door => 2, _ => 0 };
-            crate::sprites::tile(T_WALL0 + d * 3 + sub, p, v.zoom);
-            if t == Tile::Window && g.night() {
-                v.rect(x + 7.0, y + 7.0, 17.0, 15.0, Color::new(0.97, 0.85, 0.44, 0.85));
-            }
-            let max = t.max_hp();
-            if g.world.hp[ty as usize * W + tx as usize] < max * 0.6 { v.line(vec2(x + 6.0, y + 4.0), vec2(x + 18.0, y + 18.0), 1.5, BLACK); v.line(vec2(x + 18.0, y + 18.0), vec2(x + 12.0, y + 30.0), 1.5, BLACK); }
-        }
+        Tile::TileFloor => { crate::sprites::tile(T_FLOOR_TILE, p, v.zoom); }
+        Tile::Wall | Tile::Window | Tile::Door => { wall(v, g, tx, ty, t); }
         Tile::Fence => { crate::sprites::tile(T_FENCE, p, v.zoom); }
         Tile::Rubble => { crate::sprites::tile(T_RUBBLE, p, v.zoom); }
-        Tile::Tree => {
-            crate::sprites::tile(T_GRASS, p, v.zoom);
-            v.circle(vec2(x + 18.0, y + 22.0), 13.0, Color::new(0.0, 0.0, 0.0, 0.3));
-            // v0.3: ต้นไม้จากรีเฟอเรนซ์ (oak/palm/pine/street tree) — เลือกด้วย hash ไทล์
-            let feet = v.pt(vec2(x + 16.0, y + 30.0));
-            if !crate::sprites::draw_tree(h, feet, v.zoom) {
-                v.rect(x + 13.0, y + 16.0, 6.0, 12.0, hex(0x6a4428));
-                v.circle(vec2(x + 16.0, y + 12.0), 15.0, hex(0x1f4a28));
-                v.circle(vec2(x + 16.0, y + 11.0), 13.0, hex(0x3f7a35));
-                v.circle(vec2(x + 12.0, y + 7.0), 5.0, hex(0x62a048));
+        Tile::Tree => { crate::sprites::tile(T_GRASS, p, v.zoom); }
+    }
+    // Walls cast a soft shadow onto the ground in front of them.
+    if !t.solid() && is_wall(g.world.get(tx, ty - 1)) {
+        v.rect(x, y, TILE, 7.0, Color::new(0.0, 0.0, 0.0, 0.28));
+    }
+}
+
+fn is_wall(t: Tile) -> bool { matches!(t, Tile::Wall | Tile::Window | Tile::Door) }
+
+/// Roofless 3/4 view: a light top cap, and a front face where nothing stands in front.
+fn wall(v: &View, g: &Game, tx: i32, ty: i32, t: Tile) {
+    let (x, y) = (tx as f32 * TILE, ty as f32 * TILE);
+    let base = hex(district_at(x, y).wall_color());
+    let (ink, cap) = (hex(0x241c1c), hex(0xd9d0bd));
+    let front = !is_wall(g.world.get(tx, ty + 1));
+    let top = if front { 13.0 } else { TILE };
+    v.rect(x, y, TILE, top, cap);
+    if !is_wall(g.world.get(tx, ty - 1)) { v.rect(x, y, TILE, 2.0, ink); }
+    if !is_wall(g.world.get(tx - 1, ty)) { v.rect(x, y, 2.0, top, ink); }
+    if !is_wall(g.world.get(tx + 1, ty)) { v.rect(x + TILE - 2.0, y, 2.0, top, ink); }
+    if front {
+        v.rect(x, y + 13.0, TILE, 19.0, base);
+        v.rect(x, y + 12.0, TILE, 2.0, ink);
+        for row in 0..3 {
+            let by = y + 18.0 + row as f32 * 5.0;
+            v.rect(x, by, TILE, 1.0, shade(base, 0.72));
+            v.rect(x + if row % 2 == 0 { 9.0 } else { 23.0 }, by - 4.0, 1.0, 4.0, shade(base, 0.72));
+        }
+        v.rect(x, y + 30.0, TILE, 2.0, ink);
+    }
+    match t {
+        Tile::Window => {
+            let glass = if g.night() { hex(0xf8d870) } else { hex(0x8fd0f0) };
+            if front {
+                v.rect(x + 5.0, y + 15.0, 22.0, 13.0, ink);
+                v.rect(x + 7.0, y + 17.0, 18.0, 9.0, glass);
+                v.rect(x + 15.0, y + 17.0, 2.0, 9.0, ink);
+            } else {
+                v.rect(x + 12.0, y + 3.0, 8.0, TILE - 6.0, ink);
+                v.rect(x + 14.0, y + 5.0, 4.0, TILE - 10.0, glass);
             }
         }
+        Tile::Door => {
+            let wood = hex(0x8a5a32);
+            if front {
+                v.rect(x + 5.0, y + 9.0, 22.0, 23.0, ink);
+                v.rect(x + 7.0, y + 11.0, 18.0, 21.0, wood);
+                v.rect(x + 10.0, y + 14.0, 12.0, 6.0, shade(wood, 1.2));
+                v.rect(x + 21.0, y + 23.0, 3.0, 3.0, hex(0xf0c840));
+            } else {
+                v.rect(x + 10.0, y, 12.0, TILE, ink);
+                v.rect(x + 12.0, y + 2.0, 8.0, TILE - 4.0, wood);
+            }
+        }
+        _ => {}
+    }
+    if g.world.hp[ty as usize * W + tx as usize] < t.max_hp() * 0.6 {
+        v.line(vec2(x + 6.0, y + 4.0), vec2(x + 18.0, y + 18.0), 1.5, BLACK);
+        v.line(vec2(x + 18.0, y + 18.0), vec2(x + 12.0, y + 30.0), 1.5, BLACK);
     }
 }
 
 fn prop(v: &View, p: &Prop) {
     use PropKind::*;
     let (x, y) = (p.x, p.y);
+    if crate::furniture::draw(v, p) { return; }
     let f = |c: u32| if p.flash > 0.0 { WHITE } else { hex(c) };
     // v0.3: พรอปบางชนิดเปลี่ยนเป็นสไปรต์จากรีเฟอเรนซ์ — ไม่เจอ sprite ค่อย fallback เดิม
     let sp = v.pt(vec2(x, y));
@@ -189,6 +188,7 @@ fn prop(v: &View, p: &Prop) {
         Bookshelf => { boxed(28.0, 20.0, 0x6a4428); for k in 0..7 { v.rect(x - 12.0 + k as f32 * 3.5, y - 6.0, 3.0, 12.0, f([0xc83c30, 0x3c8fc0, 0x5a8f3c, 0xd9bd3c][k % 4])); } }
         Vending => { boxed(20.0, 30.0, 0x3c6fc0); v.rect(x - 7.0, y - 11.0, 14.0, 14.0, f(0xbfe8ff)); }
         Workbench => { boxed(30.0, 16.0, 0x8a6a4a); v.rect(x - 8.0, y - 6.0, 10.0, 3.0, f(0x9aa4b0)); }
+        _ => {}
     }
 }
 
@@ -200,7 +200,7 @@ fn car(v: &View, c: &Car, occupied_color: bool) {
         let p = v.pt(c.pos + Vec2::from_angle(rot).rotate(vec2(ox, oy)));
         draw_rectangle_ex(p.x, p.y, w * v.zoom, h * v.zoom, DrawRectangleParams { offset: vec2(0.5, 0.5), rotation: rot, color: col });
     };
-    part(3.0, 4.0, len + 2.0, wid + 2.0, Color::new(0.0, 0.0, 0.0, 0.3));
+    part(3.0, 4.0, len * 0.96, wid * 0.72, Color::new(0.0, 0.0, 0.0, 0.3));
     let tint = if c.hp <= 0.0 { Color::new(0.30, 0.28, 0.27, 1.0) } else { WHITE };
     if !crate::sprites::draw_car(c.kind, v.pt(c.pos), rot, len, tint) {
         for (sx, sy) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] { part(sx * len * 0.3, sy * wid * 0.5, 10.0, 6.0, hex(0x141418)); }
@@ -240,6 +240,14 @@ pub fn world(g: &Game, v: &View) {
     for ty in (a.y / TILE).floor() as i32..=(b.y / TILE).ceil() as i32 {
         for tx in (a.x / TILE).floor() as i32..=(b.x / TILE).ceil() as i32 { tile(v, g, tx, ty); }
     }
+    for ty in (a.y / TILE).floor() as i32..=(b.y / TILE).ceil() as i32 + 1 {
+        for tx in (a.x / TILE).floor() as i32 - 1..=(b.x / TILE).ceil() as i32 + 1 {
+            if g.world.get(tx, ty) != Tile::Tree { continue; }
+            let (x, y) = (tx as f32 * TILE, ty as f32 * TILE);
+            v.circle(vec2(x + 16.0, y + 26.0), 13.0, Color::new(0.0, 0.0, 0.0, 0.3));
+            crate::sprites::draw_tree(hash(tx, ty) >> 7, v.pt(vec2(x + 16.0, y + 31.0)), v.zoom);
+        }
+    }
     // ป้ายร้าน: แผ่นดำ + แสงนีออน (กระพริบตอนกลางคืน) + ชื่อร้าน
     for s in &g.world.stores {
         let p = vec2(s.x, s.y);
@@ -276,7 +284,7 @@ pub fn world(g: &Game, v: &View) {
             weapon: if player { g.profile.weapons[g.profile.equipped].weapon } else { act.weapon },
             crouch: player && g.sneaking, flash: act.flash > 0.0, time: g.time + act.id as f32,
             pack: if player { g.profile.weight() / g.profile.capacity() } else { 0.0 }, dirt: if player { g.dirt } else { 0.0 },
-            reload: player && g.reload > 0.0,
+            reload: player && g.reload > 0.0, use_t: act.use_t, portrait: false,
         };
         let look = if player { &g.profile.look } else { &act.look };
         if player && g.dodge > 0.0 { v.circle(act.pos, 16.0, Color::new(1.0, 1.0, 1.0, 0.25)); }

@@ -18,6 +18,11 @@ thread_local! {
         t.set_filter(FilterMode::Nearest);   // v0.4: pixel-art ต้องคม ห้าม bilinear
         t
     };
+    static PORTRAIT_TEX: Texture2D = {
+        let t = Texture2D::from_file_with_format(include_bytes!("../assets/portraits.png"), None);
+        t.set_filter(FilterMode::Nearest);
+        t
+    };
     static PROPS_TEX: Texture2D = {
         let t = Texture2D::from_file_with_format(include_bytes!("../assets/props.png"), None);
         t.set_filter(FilterMode::Nearest);
@@ -56,11 +61,11 @@ pub fn is_female(look: &Look) -> bool {
     matches!(look.opt[S_HAIR], 5) || (look.opt[S_HAIR] == 3 && look.opt[S_BEARD] == 0)
 }
 
-/// สเกล canvas→โลก: ตัวสไปรต์สูง ~48px ในเฟรม 64px ให้ได้ ~30u เท่าตัว procedural เดิม
-const CHAR_SCALE: f32 = 0.62;
+/// Atlas pixel -> UI pixel. A standing character is 56 atlas px, about 40 units tall.
+const CHAR_SCALE: f32 = 0.72;
 
 fn snap_dir(facing: f32) -> (usize, bool) {
-    // facing: y-down radians, 0=east, π/2=south → dir8 0=E1=SE 2=S 3=SW 4=W 5=NW 6=N 7=NE
+    // facing: y-down radians, 0 = east, PI/2 = south
     let d = (facing / std::f32::consts::FRAC_PI_4).round() as i32;
     match d.rem_euclid(8) {
         0 => (F_WALK_E, false),
@@ -72,85 +77,66 @@ fn snap_dir(facing: f32) -> (usize, bool) {
     }
 }
 
-/// วาดลำตัว/หัว/ขา (ไม่มีอาวุธ — อาวุธยังคงวาดโดย render::held ตามเดิม)
-/// `o` = จุดเท้า, `u` = ขนาด1หน่วยโลกต่อพิกเซล UI
+fn frame_of(pose: &Pose) -> (usize, bool) {
+    let (row, flip) = snap_dir(pose.facing);
+    let left = pose.facing.cos() < -0.05;
+    if pose.use_t > 0.0 {
+        let t = (1.0 - pose.use_t / 0.5).clamp(0.0, 0.99);
+        return (F_PICK + (t * 4.0) as usize, left);
+    }
+    if crate::weapon_art::uses_bat_frames(pose) {
+        let t = crate::weapon_art::progress(pose).min(0.99);
+        return (F_BAT + (t * 6.0) as usize, left);
+    }
+    if pose.walk > 0.0 {
+        return (row + ((pose.walk / std::f32::consts::FRAC_PI_2) as usize).rem_euclid(4), flip);
+    }
+    // standing still: the side view's second frame has the feet together
+    (if row == F_WALK_E { row + 1 } else { row }, flip)
+}
+
+/// The character body. `o` is the feet position, `u` the UI pixels per unit.
 pub fn body(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     let gender = is_female(look) as usize;
     let variant = (look.col[S_TOP] as usize).min(CHAR_VARIANTS - 1);
-    let (row, flip_dir) = snap_dir(pose.facing);
-
-    // เลือกแอนิเมชัน: ปล่อยหมัด (ไม่มีปืน) → PUNCH ชุดใหม่ (ไม่ใช้ ATK ของไม้เบสบอล)
-    //             หิ้วของ (pack>50%) → carry | เดิน → walk 4 เฟรมตาม phase | ยืน → idle
-    let unarmed_swing = pose.swing > 0.0 && pose.weapon == 0;
-    let carrying = pose.pack > 0.5;
-    let punch_base = match row {
-        F_WALK_N => F_PUNCH_N,
-        F_WALK_S => F_PUNCH_S,
-        F_WALK_E => F_PUNCH_E,
-        _ => F_PUNCH_SE,
-    };
-    let frame = if unarmed_swing {
-        // swing .3→0 (windup) ถึง 0→3 (impact→recover) — 4 เฟรมต่อทิศ
-        let t = (1.0 - (pose.swing / 0.3).min(1.0)).clamp(0.0, 0.99);
-        punch_base + ((t * 4.0) as usize).min(3)
-    } else if carrying {
-        F_PICK + 3
-    } else if pose.walk > 0.0 {
-        row + ((pose.walk / std::f32::consts::FRAC_PI_2) as usize).rem_euclid(4)
-    } else {
-        row
-    };
-    let flip = if carrying { pose.facing.cos() < -0.3 } else { flip_dir };
-
-    // เด้งหายใจตอนยืน + โน้มตอนวิ่งเล็กน้อย
-    let bob = if pose.walk > 0.0 {
-        (pose.walk * 2.0).sin().abs() * 0.6
-    } else {
-        (pose.time * 2.5).sin() * 0.5
-    };
-    let crouch_s = if pose.crouch { 0.85 } else { 1.0 };
-    let cw = CHAR_FW as f32 * u * CHAR_SCALE;
-    let ch = CHAR_FH as f32 * u * CHAR_SCALE;
-    let (cx, cy) = char_cell(gender, variant, frame);
     let tint = if pose.flash { Color::new(1.0, 0.45, 0.45, 1.0) } else { WHITE };
-    CHAR_TEX.with(|t| {
-        draw_texture_ex(
-            t,
-            o.x - cw / 2.0,
-            o.y - ch * crouch_s - bob * u,
-            tint,
-            DrawTextureParams {
-                source: Some(Rect::new(cx as f32, cy as f32, CHAR_FW as f32, CHAR_FH as f32)),
-                dest_size: Some(vec2(cw, ch * crouch_s)),
-                flip_x: flip,
-                ..Default::default()
-            },
-        );
-    });
+    let bob = if pose.walk > 0.0 { (pose.walk * 2.0).sin().abs() * 1.2 } else { (pose.time * 2.5).sin() * 0.4 };
+    if pose.portrait {
+        let h = 41.0 * u + bob * u * 0.5;
+        let w = 41.0 * u * PORTRAIT_W as f32 / PORTRAIT_H as f32;
+        PORTRAIT_TEX.with(|t| draw_texture_ex(t, o.x - w / 2.0, o.y - h, tint, DrawTextureParams {
+            source: Some(Rect::new((variant as u16 * PORTRAIT_W) as f32, (gender as u16 * PORTRAIT_H) as f32, PORTRAIT_W as f32, PORTRAIT_H as f32)),
+            dest_size: Some(vec2(w, h)),
+            ..Default::default()
+        }));
+        return;
+    }
+    let (frame, flip) = frame_of(pose);
+    let squash = if pose.crouch { 0.85 } else { 1.0 };
+    let k = u * CHAR_SCALE;
+    let (cw, ch) = (CHAR_FW as f32 * k, CHAR_FH as f32 * k * squash);
+    let (cx, cy) = char_cell(gender, variant, frame);
+    CHAR_TEX.with(|t| draw_texture_ex(t, o.x - cw / 2.0, o.y - CHAR_BASE as f32 * k * squash - bob * u, tint, DrawTextureParams {
+        source: Some(Rect::new(cx as f32, cy as f32, CHAR_FW as f32, CHAR_FH as f32)),
+        dest_size: Some(vec2(cw, ch)),
+        flip_x: flip,
+        ..Default::default()
+    }));
 }
 
-/// ท่านอนตาย — เฟรมหน้าหมุน 90° รอบจุดเท้า
+/// Knocked down: the front frame lying on its side.
 pub fn down(look: &Look, o: Vec2, u: f32) {
     let gender = is_female(look) as usize;
     let variant = (look.col[S_TOP] as usize).min(CHAR_VARIANTS - 1);
     let (cx, cy) = char_cell(gender, variant, F_WALK_S);
-    let cw = CHAR_FW as f32 * u * CHAR_SCALE;
-    let ch = CHAR_FH as f32 * u * CHAR_SCALE;
-    CHAR_TEX.with(|t| {
-        draw_texture_ex(
-            t,
-            o.x - cw / 2.0,
-            o.y - ch,
-            Color::new(1.0, 1.0, 1.0, 0.92),
-            DrawTextureParams {
-                source: Some(Rect::new(cx as f32, cy as f32, CHAR_FW as f32, CHAR_FH as f32)),
-                dest_size: Some(vec2(cw, ch)),
-                rotation: std::f32::consts::FRAC_PI_2,
-                pivot: Some(o),
-                ..Default::default()
-            },
-        );
-    });
+    let k = u * CHAR_SCALE;
+    CHAR_TEX.with(|t| draw_texture_ex(t, o.x - CHAR_FW as f32 * k / 2.0, o.y - CHAR_BASE as f32 * k, Color::new(1.0, 1.0, 1.0, 0.92), DrawTextureParams {
+        source: Some(Rect::new(cx as f32, cy as f32, CHAR_FW as f32, CHAR_FH as f32)),
+        dest_size: Some(vec2(CHAR_FW as f32 * k, CHAR_FH as f32 * k)),
+        rotation: std::f32::consts::FRAC_PI_2,
+        pivot: Some(o),
+        ..Default::default()
+    }));
 }
 
 fn prop_src(name: &str) -> Option<Rect> {
@@ -165,7 +151,7 @@ pub fn draw_car(kind: CarKind, p: Vec2, heading: f32, len: f32, tint: Color) -> 
         CarKind::Sports => ("sedan_sports", false),
         CarKind::Truck => ("pickup_0_5", false),
         CarKind::Taxi => ("sedan_taxi", false),
-        CarKind::Cruiser => ("police_0_0", true), // คันบน = มุม top-down
+        CarKind::Cruiser => ("police_0_0", false),
         CarKind::Van => ("van_0_2", false),
         CarKind::Bike => ("moto_0_0", false),
     };

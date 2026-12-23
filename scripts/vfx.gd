@@ -45,7 +45,7 @@ func _common() -> void:
             dur = 0.5
     scale = Vector2.ONE * 0.6
     var tw := create_tween()
-    tw.tween_property(self, "scale", Vector2.ONE * 1.4, dur).set_trans(Tween.TRANS_OUT)
+    tw.tween_property(self, "scale", Vector2.ONE * 1.4, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     tw.parallel().tween_property(self, "modulate:a", 0.0, dur)
     tw.tween_callback(queue_free)
 
@@ -109,6 +109,6 @@ func _text() -> void:
     add_child(l)
     z_index = 5
     var tw := create_tween()
-    tw.tween_property(l, "position:y", l.position.y - 36, 0.9).set_trans(Tween.TRANS_OUT)
+    tw.tween_property(l, "position:y", l.position.y - 36, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     tw.parallel().tween_property(self, "modulate:a", 0.0, 0.9).set_delay(0.25)
     tw.tween_callback(queue_free)

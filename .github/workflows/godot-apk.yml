@@ -37,13 +37,16 @@ jobs:
           mkdir -p ~/godot ~/.local/share/godot/export_templates/4.6.stable
           curl -fsSL -o /tmp/godot.zip \
             https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot_bin
+          unzip -q /tmp/godot.zip -d /tmp/godot_bin || { echo "::error::godot zip unzip failed"; exit 1; }
           mv /tmp/godot_bin/Godot_v4.6-stable_linux.x86_64 ~/godot/godot
           chmod +x ~/godot/godot
           curl -fsSL -o /tmp/tpz.tpz \
-            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz
-          unzip -q /tmp/tpz.tpz -d /tmp/tpz
-          cp -r /tmp/tpz/templates/* ~/.local/share/godot/export_templates/4.6.stable/
+            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz \
+            || { echo "::error::export_templates.tpz download failed"; exit 1; }
+          unzip -q /tmp/tpz.tpz -d /tmp/tpz || { echo "::error::tpz unzip failed"; exit 1; }
+          cp -r /tmp/tpz/templates/* ~/.local/share/godot/export_templates/4.6.stable/ \
+            || { echo "::error::templates copy failed"; exit 1; }
+          ls ~/.local/share/godot/export_templates/4.6.stable/ | head -5
           rm -f /tmp/godot.zip /tmp/tpz.tpz
 
       - name: Debug keystore
@@ -59,14 +62,16 @@ jobs:
 
       - name: Import project resources
         run: |
-          ~/godot/godot --headless --import \
-            || timeout 240 ~/godot/godot --headless --editor --quit-after 120
+          set -o pipefail
+          ~/godot/godot --headless --import 2>&1 | tee /tmp/import.log \
+            || { tail -60 /tmp/import.log | sed 's/^/::error::IMPORT: /'; exit 1; }
 
       - name: Export Android APK
         run: |
-          set -e
+          set -eo pipefail
           mkdir -p build
-          ~/godot/godot --headless --export-release "Android" build/chaos-block.apk
+          ~/godot/godot --headless --export-release "Android" build/chaos-block.apk 2>&1 | tee /tmp/export.log \
+            || { tail -80 /tmp/export.log | sed 's/^/::error::EXPORT: /'; exit 1; }
           ls -la build/
           test -s build/chaos-block.apk
 

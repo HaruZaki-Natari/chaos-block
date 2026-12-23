@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
     _drive_rig(dir)
     # ฝุ่นเท้าตอนเดิน
     if velocity.length() > 40.0:
-        _step_t -= _delta
+        _step_t -= delta
         if _step_t <= 0.0:
             _step_t = 0.3
             Vfx.spawn(get_tree().current_scene, global_position + Vector2(0, 34), "step")

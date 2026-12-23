@@ -111,6 +111,67 @@ func _props() -> void:
     # ม้านั่งสวน
     _dec(P + "prop_r1c1.png", 1060, 1230, 70)
 
+    # ---- ของเขตสลัมเฉพาะ (ไม่ก๊อปของเขตอื่น — ตามกฎผู้ใช้) ----
+    _dec("res://gen/parts/slum_tarp.png", 1620, 472, 96)
+    _dec("res://gen/parts/slum_tires.png", 2105, 468, 64)
+    _dec("res://gen/parts/slum_drum.png", 2188, 472, 74)
+    _dec("res://gen/parts/slum_mattress.png", 1694, 474, 66)
+    _dec("res://gen/parts/slum_bike.png", 2392, 474, 70)
+    _dec("res://gen/parts/slum_laundry.png", 2560, 1052, 110)
+    _dec("res://gen/parts/slum_barricade.png", 1300, 832, 74)
+
+    # ---- รถจอดริมถนน (ท่า top-down จากเขต — ระบบวิ่งจริงตามมาในระบบ3) ----
+    _car("car_sedan", 520, 750, 104, false)
+    _car("car_taxi", 2210, 750, 104, false)
+    _car("car_van", 1130, 524, 110, true)
+
+    # ---- วัตถุใช้ได้ริมถนน (คิว1: ทุกของที่ควรใช้ได้ = ใช้ได้จริง) ----
+    _usable(950, 438, 84, 84, "Shop", "shop")        # ตู้กด
+    _usable(1950, 448, 116, 56, "Rest", "rest")      # ม้านั่ง
+    _usable(2080, 366, 128, 84, "Search", "loot")    # dumpster
+    _usable(2850, 1004, 116, 84, "Search", "loot")   # กองกล่อง
+    _usable(2760, 948, 104, 80, "Search", "loot")    # ลังไม้
+
+
+## รถจอด: sprite วางกึ่งกลางล่าง + StaticBody กันเดินชน
+func _car(path: String, x: float, y: float, target_h: float, flip: bool) -> void:
+    if not ResourceLoader.exists(path):
+        push_warning("missing car: " + path)
+        return
+    var t := load(path) as Texture2D
+    var body := StaticBody2D.new()
+    body.position = Vector2(x, y)
+    var sp := Sprite2D.new()
+    sp.texture = t
+    sp.centered = false
+    sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sp.flip_h = flip
+    var k := target_h / maxf(t.get_height(), 1.0)
+    sp.scale = Vector2(k, k)
+    sp.offset = Vector2(-t.get_width() / 2.0, -t.get_height())
+    body.add_child(sp)
+    var cs := CollisionShape2D.new()
+    var rs := RectangleShape2D.new()
+    rs.size = Vector2(t.get_width() * k * 0.86, t.get_height() * k * 0.6)
+    cs.shape = rs
+    cs.position = Vector2(0, -t.get_height() * k * 0.5)
+    body.add_child(cs)
+    add_child(body)
+
+
+## วัตถุใช้ได้ (Area2D สำหรับเขตตรวจของ player)
+func _usable(x: float, y: float, w: float, h: float, prompt: String, kind: String) -> void:
+    var p := UsableProp.new()
+    p.prompt = prompt
+    p.kind = kind
+    p.position = Vector2(x, y)
+    var cs := CollisionShape2D.new()
+    var rs := RectangleShape2D.new()
+    rs.size = Vector2(w, h)
+    cs.shape = rs
+    p.add_child(cs)
+    add_child(p)
+
 
 ## วางของตกแต่ง: ย่อสูง target_h, วางกึ่งกลางล่างที่ (x,y)
 func _dec(path: String, x: float, y: float, target_h: float, flip := false) -> void:

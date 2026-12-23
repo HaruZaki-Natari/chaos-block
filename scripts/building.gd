@@ -68,6 +68,26 @@ func _ready() -> void:
     area.body_entered.connect(_on_enter)
     area.body_exited.connect(_on_exit)
 
+    # จุดใช้ได้ในห้อง (คิว1: เตียงพัก / เคาน์เตอร์ร้าน / กล่องรื้อ)
+    var z := UsableProp.new()
+    match interior:
+        "int_shop":
+            z.prompt = "Shop"
+            z.kind = "shop"
+        "int_storage":
+            z.prompt = "Loot"
+            z.kind = "loot"
+        _:
+            z.prompt = "Rest"
+            z.kind = "rest"
+    var zcs := CollisionShape2D.new()
+    var zrs := RectangleShape2D.new()
+    zrs.size = Vector2(kw * 0.5, kh * 0.3)
+    zcs.shape = zrs
+    z.add_child(zcs)
+    z.position = Vector2(0, -kh * 0.55)
+    add_child(z)
+
 
 func _wall(body: StaticBody2D, pos: Vector2, size: Vector2) -> void:
     var cs := CollisionShape2D.new()

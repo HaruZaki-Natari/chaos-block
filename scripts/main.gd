@@ -15,6 +15,7 @@ func _process(_delta: float) -> void:
 
 func _fail(msg: String) -> void:
     print("ANIM_TEST_FAIL: " + msg)
+    push_error("ANIM_TEST_FAIL: " + msg)   # แสดงเป็น annotation ใน CI ด้วย
     get_tree().quit(1)
 
 
@@ -32,6 +33,9 @@ func _anim_test() -> void:
     if rig._sprites.is_empty() or not rig._sprites.has("leg_a"):
         _fail("rig has no leg sprites")
         return
+
+    # ปิด physics ของ player ชั่วคราว — ไม่งั้น input=0 จะตั้ง rig เป็น idle ทับ test
+    player.set_physics_process(false)
 
     # --- เดิน75เฟรม: ขาต้องสลับทาง (ค่าสัมประสิทธิ์ผลคูณติดลบ + มีแอมพลิจูด) ---
     rig.state = "walk"

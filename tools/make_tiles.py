@@ -40,9 +40,11 @@ def grass(v):
     noise(img, [(74, 134, 58, 255), (106, 170, 84, 255), (66, 122, 52, 255)], 60, 10 + v)
     d = ImageDraw.Draw(img)
     r = np.random.RandomState(20 + v)
-    for _ in range(7):                       # ใบหญ้า
+    for _ in range(12):                      # ใบหญ้า (หนาขึ้น v0.5)
         x, y = r.randint(1, T - 2), r.randint(4, T - 1)
         d.line([(x, y), (x, y - 3)], fill=(58, 110, 46, 255))
+        if r.rand() < 0.4:
+            d.line([(x + 1, y), (x + 2, y - 2)], fill=(70, 126, 54, 255))
     if v == 1:
         for _ in range(3):                   # ดอกหญ้า
             x, y = r.randint(2, T - 3), r.randint(2, T - 3)
@@ -58,6 +60,10 @@ def road(_):
     if r.rand() < 0.5:                       # รอยร้าว
         x = r.randint(4, T - 8)
         d.line([(x, 4), (x + 4, 14), (x + 2, 26)], fill=(44, 47, 55, 255))
+    if r.rand() < 0.35:                      # ฝาท่อ (v0.5)
+        cx, cy = r.randint(8, T - 8), r.randint(8, T - 8)
+        d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=(52, 55, 63, 255),
+                  outline=(74, 78, 88, 255))
     return img
 
 
@@ -65,6 +71,7 @@ def sidewalk(_):
     img = new_tile((168, 164, 154, 255))
     noise(img, [(156, 152, 142, 255), (178, 174, 164, 255)], 40, 40)
     d = ImageDraw.Draw(img)
+    d.line([(0, 0), (T, 0)], fill=(198, 194, 184, 255))             # bevel บน (v0.5)
     d.line([(0, 15), (T, 15)], fill=(136, 132, 124, 255))
     d.line([(15, 0), (15, T)], fill=(136, 132, 124, 255))
     d.line([(0, 16), (T, 16)], fill=(184, 180, 170, 255))
@@ -199,6 +206,8 @@ def wall_tile(d):
     img = wall_base(d)
     dr = ImageDraw.Draw(img)
     dr.rectangle([0, 0, T, 3], fill=(255, 255, 255, 60))           # ขอบบนสว่าง
+    dr.rectangle([0, 0, T, 1], fill=(255, 255, 255, 95))           # ขอบสว่างบน (v0.5)
+    dr.rectangle([0, T - 4, T, T], fill=(0, 0, 0, 60))             # เงาฐาน (contact shadow)
     dr.rectangle([0, 0, T - 1, T - 1], outline=(30, 26, 34, 180))  # outline บาง
     return img
 
@@ -214,6 +223,8 @@ def window_tile(d):
     dr.line([(15, 7), (15, 22)], fill=frame)                        # กากบาท
     dr.line([(7, 14), (24, 14)], fill=frame)
     dr.rectangle([5, 5, 26, 24], outline=(24, 22, 30, 255))
+    dr.rectangle([4, 25, 28, 28], fill=(196, 192, 182, 255),        # ขอบหน้าต่าง (v0.5)
+                 outline=(60, 56, 50, 255))
     dr.rectangle([0, 0, T - 1, T - 1], outline=(30, 26, 34, 180))
     return img
 
@@ -229,6 +240,8 @@ def door_tile(d):
     dr.rectangle([9, 6, 22, 15], fill=dc2)
     dr.rectangle([9, 18, 22, 29], fill=dc2)
     dr.rectangle([20, 17, 22, 19], fill=(240, 200, 80, 255))        # ลูกบิด
+    dr.rectangle([6, 29, 26, 31], fill=(150, 146, 138, 255),        # ธรณีประตู (v0.5)
+                 outline=(70, 66, 60, 255))
     dr.rectangle([0, 0, T - 1, T - 1], outline=(30, 26, 34, 180))
     return img
 

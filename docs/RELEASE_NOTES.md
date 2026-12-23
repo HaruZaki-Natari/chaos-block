@@ -1,3 +1,19 @@
+Whole-body combat and bigger previews.
+
+- Every melee attack animates the entire sprite: 4-phase punch (fists), 4-phase blade slash (knives, katanas, machetes) and the 6-frame bat swing from the reference sheet (bats, pipes, axes) — the procedural overlay arm only remains for aiming guns and thrown weapons
+- Character scale raised to ~1.4 map tiles, rendered nearest-neighbour crisp
+- Creator, menu and dialogue previews fit their panels at the largest size with no cropped head
+- Tileset detail pass: wall contact shadows, window sills, door steps, sidewalk bevels, road manholes, denser grass
+- Version label v0.6
+
+**Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
+
+This build is signed with a one-off key unless signing secrets are configured. Uninstall an older build before installing a newer one (this removes saves).
+
+## History
+
+### v0.5
+
 Characters, weapons and interiors rebuilt.
 
 - Characters re-cut from the reference sheets: whole bodies, working walk cycles, big portraits in the menu and creator
@@ -6,8 +22,6 @@ Characters, weapons and interiors rebuilt.
 - Four-room houses and shops with furniture, walls with height, hats on police, guards and gangs
 
 **Install:** this build is signed with a one-off key. Uninstall the older build first (this removes saves).
-
-## History
 
 ### v0.4
 
@@ -22,8 +36,6 @@ District-style pixel-art release: every surface has a home.
 **Install:** download `chaos-block.apk` on your Android phone, open it and allow installation from this source.
 
 This build is signed with a one-off key unless signing secrets are configured. Uninstall an older build before installing a newer one (this removes saves).
-
-## History
 
 ### v0.3
 

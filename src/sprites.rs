@@ -62,7 +62,18 @@ pub fn is_female(look: &Look) -> bool {
 }
 
 /// Atlas pixel -> UI pixel. A standing character is 56 atlas px, about 40 units tall.
-const CHAR_SCALE: f32 = 0.72;
+const CHAR_SCALE: f32 = 0.80;   // v0.6: ตัวใหญ่ขึ้น (~45u ≈ 1.4 ไทล์) ให้พอกับแมพตามรีเฟอเรนซ์
+
+/// สเกล u ให้พอดีพื้นที่ w×h — หน้าเมนู/creator/talk (ตัวใหญ่สุดไม่โดนครอป)
+/// `portrait` = ใช้ภาพ portrait (ด้านหน้า) แทนสไปรต์เต็มตัว
+pub fn fit_u(w: f32, h: f32, portrait: bool) -> f32 {
+    let (dh, dw) = if portrait {
+        (41.0, 19.0)
+    } else {
+        (CHAR_BASE as f32 * CHAR_SCALE, 54.0 * CHAR_SCALE)
+    };
+    ((h - 4.0) / dh).min((w * 0.96) / dw).max(1.0)
+}
 
 fn snap_dir(facing: f32) -> (usize, bool) {
     // facing: y-down radians, 0 = east, PI/2 = south
@@ -84,9 +95,33 @@ fn frame_of(pose: &Pose) -> (usize, bool) {
         let t = (1.0 - pose.use_t / 0.5).clamp(0.0, 0.99);
         return (F_PICK + (t * 4.0) as usize, left);
     }
-    if crate::weapon_art::uses_bat_frames(pose) {
+    if pose.swing > 0.0 {
         let t = crate::weapon_art::progress(pose).min(0.99);
-        return (F_BAT + (t * 6.0) as usize, left);
+        let p4 = |base: usize| base + ((t * 4.0) as usize).min(3);
+        match crate::weapon_art::family(&WEAPONS[pose.weapon]) {
+            // ชก/ฟัน = เฟรมเต็มตัว 4 ทิศ (เรียงตาม snap — ไม่ต้องพลิก)
+            crate::weapon_art::Family::Fists => {
+                return (p4(match row {
+                    F_WALK_N => F_PUNCH_N,
+                    F_WALK_S => F_PUNCH_S,
+                    F_WALK_E => F_PUNCH_E,
+                    _ => F_PUNCH_SE,
+                }), flip);
+            }
+            crate::weapon_art::Family::Stab => {
+                return (p4(match row {
+                    F_WALK_N => F_BLADE_N,
+                    F_WALK_S => F_BLADE_S,
+                    F_WALK_E => F_BLADE_E,
+                    _ => F_BLADE_SE,
+                }), flip);
+            }
+            // เหวี่ยง (ไม้/ขวาน/ท่อ) = bat 6 เฟรม — ต้นฉบับหันตะวันออก → กลับด้านเมื่อหันซ้าย
+            crate::weapon_art::Family::Swing | crate::weapon_art::Family::Heavy => {
+                return (F_BAT + ((t * 6.0) as usize).min(5), left);
+            }
+            _ => {} // ปืน/ขว้าง/ไฟ → แขน procedural เล็ง 360° ตามเดิม
+        }
     }
     if pose.walk > 0.0 {
         return (row + ((pose.walk / std::f32::consts::FRAC_PI_2) as usize).rem_euclid(4), flip);

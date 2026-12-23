@@ -4,9 +4,9 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 
 ![Gameplay](docs/screenshots/play.png)
 
-| Menu (v0.5 build) | Character creator |
+| Menu (v0.6 build) | Character creator |
 |---|---|
-| ![Menu v0.5](docs/screenshots/v05.png) | ![Creator](docs/screenshots/creator.png) |
+| ![Menu v0.6](docs/screenshots/v06.png) | ![Creator](docs/screenshots/creator.png) |
 
 ## Play on Android
 
@@ -26,6 +26,13 @@ A top-down pixel-art action sandbox for Android, written in Rust with [macroquad
 | Info line (cash/LV/clock) | Tap to show or hide the FPS readout |
 
 Desktop testing: WASD, `E` to interact, arrows and space to drive, mouse for touch.
+
+## What is in v0.6
+
+- **Every melee animates the whole body:** fists play the 4-phase punch, blades a 4-phase slash and blunt weapons the 6-frame bat swing — all as full-body sprite frames, so the floating procedural arm no longer replaces the character during a swing; guns, launchers and thrown items keep their 360° aim arms
+- **Bigger, always-crisp character:** in-game scale raised to ~1.4 tiles against the map, nearest-neighbour everywhere
+- **Previews at maximum size:** the creator (both the front portrait and the full-body turn angles), the menu portrait and the dialogue portrait all fit their panels with no cropped head
+- **Tileset detail pass:** wall contact shadows and cornices, window sills, door steps, sidewalk bevels, road manholes, denser grass tufts
 
 ## What is in v0.5
 

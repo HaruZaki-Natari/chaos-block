@@ -250,9 +250,13 @@ pub fn draw(look: &Look, pose: &Pose, o: Vec2, u: f32) {
     }
 }
 
-/// Bats use the hand-drawn swing from the sheet; it has no back view.
-pub fn uses_bat_frames(pose: &Pose) -> bool {
-    pose.swing > 0.0 && WEAPONS[pose.weapon].name.contains("Bat") && pose.facing.sin() > -0.7
+/// ท่า melee ที่ใช้เฟรมเต็มตัวจากแผ่นอนิเมชัน (ชก/เหวี่ยง/ฟัน) — ห้ามวาดแขน procedural ทับ (v0.6)
+pub fn full_body_swing(pose: &Pose) -> bool {
+    pose.swing > 0.0
+        && matches!(
+            family(&WEAPONS[pose.weapon]),
+            Family::Fists | Family::Swing | Family::Heavy | Family::Stab
+        )
 }
 
 #[cfg(test)]

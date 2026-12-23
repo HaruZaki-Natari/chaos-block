@@ -48,6 +48,7 @@ func set_view(side: bool) -> void:
     _sprites = built
     for k in _sprites.values():
         (k as Node).visible = true
+    set_facing(facing)          # ซิงสเกลใหม่ (base_scale อาจเปลี่ยนตอน build)
     _refresh_weapon()
 
 
@@ -112,7 +113,7 @@ func _layout(out: Dictionary, side: bool) -> void:
     if out.has("torso"):
         torso_h = (out["torso"] as Sprite2D).texture.get_height()
     var hip_y := -leg_h                       # เท้าอยู่ y=0 → สะโพก = -leg_h
-    var leg_spread := leg_h * (0.06 if side else 0.16)
+    var leg_spread := leg_h * (0.06 if side else 0.10)   # หน้า = เท้าชิด
 
     _place(out, "leg_a", Vector2(leg_spread, hip_y), Vector2(-0.5, 0.0))
     _place(out, "leg_b", Vector2(-leg_spread, hip_y), Vector2(-0.5, 0.0))
@@ -171,12 +172,12 @@ func _process(delta: float) -> void:
     var target_bob := 0.0
 
     if attack_t >= 0.0:
-        var t := (phase - attack_t) / 0.30
+        var t := minf((phase - attack_t) / 0.30, 1.0)
         if t >= 1.0:
             attack_t = -1.0
         else:
-            # ฟัน: แขนขึ้นเหนือหัวแล้วฟาดลง (ease-out)
-            var swing := -2.2 + 2.9 * (t * t) if t < 1.0 else 0.7
+            # ฟัน: แขนขึ้นเหนือหัวแล้วฟาดลง (ease-in)
+            var swing := lerpf(-2.2, 0.7, t * t)
             _set_rot("arm_a", swing)
             _set_rot("arm_b", -0.2)
             _set_rot("leg_a", 0.0)
@@ -200,11 +201,6 @@ func _process(delta: float) -> void:
         _:
             pass
     _bob = lerpf(_bob, target_bob, minf(delta * 12.0, 1.0))
-    if _sprites.has("torso"):
-        var torso := _sprites["torso"] as Sprite2D
-        torso.position.y = torso.position.y  # คงไว้ (layout กำหนด)
-    # เด้งทั้งตัว: ขยับ root ภายใน (ไม่แตะ position จริงของ node นอก)
-    position.y = position.y + 0.0            # กันเผลอ — bob ใช้ offset ของชิ้น
     _apply_bob()
 
 

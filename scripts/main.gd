@@ -29,8 +29,12 @@ func _process(_delta: float) -> void:
         var au = player.get("active_usable")
         if au != null:
             prompt = "  [SPACE] " + str(au.get("prompt"))
-        extra = "  HP %d  $%d%s" % [int(player.get("hp")), int(player.get("money")), prompt]
-    hint.text = "Chaos Block v0.8.8 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+        var wl := int(player.get("wanted"))
+        var stars := ""
+        if wl > 0:
+            stars = "  WANTED " + ["", "★", "★★", "★★★"][clampi(wl, 0, 3)]
+        extra = "  HP %d  $%d%s%s" % [int(player.get("hp")), int(player.get("money")), prompt, stars]
+    hint.text = "Chaos Block v1.0 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
 
 
 ## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
@@ -86,6 +90,11 @@ func _on_prop(prop: UsableProp) -> void:
             _open_shop()
         "loot":
             _spawn_loot(prop)
+        "jack":
+            var car := prop.traffic as TrafficCar
+            var pl := get_node("Player") as Node2D
+            if car != null and car.jack(pl):
+                show_notice("Carjacked! Arrows = drive · SPACE = exit")
 
 func _spawn_loot(prop: UsableProp) -> void:
     var roll := randi() % 4
@@ -244,7 +253,8 @@ func _anim_test() -> void:
         return
 
     # --- 4) ชีต NPC ทุกเขต: ครบ 4×2 เฟรม + A/B สวนทางจริง (IoU-diff ≥ 0.18 ทุกแถวเดิน) ---
-    for sname in ["npc_slum_m", "npc_slum_f", "npc_shop", "npc_cop", "npc_city", "npc_kid_m"]:
+    for sname in ["npc_slum_m", "npc_slum_f", "npc_shop", "npc_cop", "npc_city", "npc_kid_m",
+            "npc_kid_f", "npc_old_m", "npc_tall", "npc_cop_armed"]:
         for r in 3:                              # แถว 0-2 = back/front/side
             var p0 := "res://gen/base/%s_r%dc0.png" % [sname, r]
             var p1 := "res://gen/base/%s_r%dc1.png" % [sname, r]
@@ -465,7 +475,108 @@ func _anim_test() -> void:
         _fail("posed NPC not breathing: range=%.5f" % (bmax - bmin))
         return
 
-    var summary := "ANIM_TEST_PASS legs_amp=%.2f legs_prod=%.3f attack=%.2f idle=%.3f stride_sw=%d witness=ok animals=ok vfx=%d minimap=ok poses=3 breathing=ok" % [amp, prod, max_diff, amax - amin, switches, nv]
+    # --- 12) การจราจร (system3): รถวิ่งจริงบนถนน + เคลื่อนที่ + อยู่ในเลน ---
+    var tcars := get_tree().get_nodes_in_group("traffic_car")
+    if tcars.size() < 4:
+        _fail("traffic cars missing: %d" % tcars.size())
+        return
+    var tc := tcars[0] as TrafficCar
+    var tx0: float = tc.position.x
+    for i in 30:
+        tc._physics_process(1.0 / 60.0)
+    if absf(tc.position.x - tx0) < 5.0:
+        _fail("traffic car not moving: dx=%.1f" % absf(tc.position.x - tx0))
+        return
+    if tc.position.y < 480.0 or tc.position.y > 760.0:
+        _fail("traffic car off road: y=%.0f" % tc.position.y)
+        return
+
+    # --- 13) wanted (system4): ★ขึ้น → ดาวใน HUD + ตำรวจชักอาวุธที่ ★2 → หมดอายุลดดาว ---
+    var w0 := int(player.get("wanted"))
+    player.call("add_wanted", 2)
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if int(player.get("wanted")) < 2:
+        _fail("add_wanted did not raise stars: %d" % int(player.get("wanted")))
+        return
+    if hint.text.find("★") < 0:
+        _fail("HUD missing wanted star: " + hint.text)
+        return
+    var cop_n: Npc = null
+    for n in get_tree().get_nodes_in_group("npc"):
+        var cn := n as Npc
+        if cn != null and cn.sheet == "npc_cop" and cn.pose == "":
+            cop_n = cn
+            break
+    if cop_n == null:
+        _fail("no cop for armed test")
+        return
+    cop_n._physics_process(1.0 / 60.0)
+    if not cop_n._armed:
+        _fail("cop should draw weapon at wanted>=2")
+        return
+    if String(cop_n._sprite.texture.resource_path).find("npc_cop_armed") < 0:
+        _fail("cop armed sheet not loaded: %s" % String(cop_n._sprite.texture.resource_path))
+        return
+    player.set("wanted", w0)
+    cop_n._physics_process(1.0 / 60.0)
+    if cop_n._armed:
+        _fail("cop should holster weapon when wanted=0")
+        return
+    # decay: เวลาหมด → ดาวลดเอง
+    player.set("wanted", 1)
+    player.set("_wanted_t", 0.01)
+    player._physics_process(1.0 / 60.0)
+    if int(player.get("wanted")) != 0:
+        _fail("wanted should decay: %d" % int(player.get("wanted")))
+        return
+
+    # --- 14) บรรยากาศ (system5): ใบไม้ลอย + ฝูงนกบินผ่าน ---
+    var amb := get_tree().get_first_node_in_group("ambience") as Ambience
+    if amb == null:
+        _fail("no Ambience node")
+        return
+    if amb._leaves.size() < 30:
+        _fail("too few ambience leaves: %d" % amb._leaves.size())
+        return
+    var lx0: float = float(amb._leaves[0]["x"])
+    amb._process(1.0 / 60.0)
+    if is_equal_approx(float(amb._leaves[0]["x"]), lx0):
+        _fail("ambience leaves not drifting")
+        return
+    amb._bird_t = 0.01
+    amb._process(1.0 / 60.0)
+    if amb._birds.is_empty():
+        _fail("bird flock did not spawn")
+        return
+
+    # --- 15) แยกรถ (system3): คนขับหนี + wanted+1 + ขับได้ → ลงรถคืนสภาพ ---
+    var npc_before := get_tree().get_nodes_in_group("npc").size()
+    if not tc.jack(player as Node2D):
+        _fail("jack refused")
+        return
+    if not tc.driving:
+        _fail("car not in driving state")
+        return
+    if (player as Node).is_physics_processing():
+        _fail("player physics should be off while driving")
+        return
+    if get_tree().get_nodes_in_group("npc").size() != npc_before + 1:
+        _fail("driver did not flee the car")
+        return
+    if int(player.get("wanted")) < 1:
+        _fail("carjack should raise wanted")
+        return
+    tc.exit_car()
+    if tc.driving:
+        _fail("car should release player on exit")
+        return
+    if not (player as Node).is_physics_processing() or not (player as Node2D).visible:
+        _fail("player not restored after exit")
+        return
+    player.set("wanted", w0)
+
+    var summary := "ANIM_TEST_PASS legs_amp=%.2f legs_prod=%.3f attack=%.2f idle=%.3f stride_sw=%d witness=ok animals=ok vfx=%d minimap=ok poses=3 breathing=ok traffic=%d wanted=ok ambience=%d jack=ok" % [amp, prod, max_diff, amax - amin, switches, nv, tcars.size(), amb._leaves.size()]
     print(summary)
     get_tree().quit(0)
 

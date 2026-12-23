@@ -30,6 +30,8 @@ var scale_k := 1.0        # ปรับส่วนสูง (เด็ก/ผ�
 var _pose_sprite: Sprite2D = null
 var _pose_base := Vector2.ONE
 var _breathe_t := 0.0
+var _armed := false       # system4: ตำรวจชักอาวุธเมื่อ wanted ≥ 2 (มือเปล่าเสมอเมื่อไม่มีดาว)
+var _hit_t := 0.0         # คูลดาวน์โจมตีของตำรวจติดอาวุธ
 
 func _ready() -> void:
     add_to_group("npc")                   # ระบบพยานเรียกผ่าน group
@@ -103,6 +105,21 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
     if _sprite == null:
         return
+    # --- system4: wanted — ตำรวจไล่ผู้เล่นตลอด + ชักอาวุธเมื่อ ★≥2 (มือเปล่าเมื่อไม่มีดาว) ---
+    if sheet == "npc_cop" and pose == "":
+        _hit_t -= delta
+        var pl := get_tree().get_first_node_in_group("player")
+        var wl := int(pl.get("wanted")) if pl != null else 0
+        if wl > 0:
+            if _react != "chase":
+                _set_react("chase", 2.0, "!", Color(1, 0.32, 0.26))
+                _react_said = false
+                _say(["Freeze!", "Stop right there!", "You're not getting away!"][randi() % 3])
+            _react_pos = (pl as Node2D).global_position
+            _react_t = maxf(_react_t, 1.2)       # ต่อเวลาไล่จนกว่า wanted จะหมด
+            set_armed(wl >= 2)
+        elif _armed:
+            set_armed(false)
     # --- ปฏิกิริยาพยาน (system2) มาก่อนการเดินเล่นปกติ ---
     if _react != "":
         _react_step(delta)
@@ -212,13 +229,26 @@ func _react_step(delta: float) -> void:
         "chase":
             var to := _react_pos - global_position
             if to.length() > 46.0:
-                velocity = to.normalized() * CHASE_SPEED
+                var spd := CHASE_SPEED
+                var pl2 := get_tree().get_first_node_in_group("player")
+                if pl2 != null and int(pl2.get("wanted")) > 0:
+                    # ยิ่งมีดาวมากยิ่งไล่เร็ว (system4)
+                    spd = CHASE_SPEED * (1.0 + int(pl2.get("wanted")) * 0.3)
+                velocity = to.normalized() * spd
                 move_and_slide()
                 _walk_frames(delta)
             else:
                 velocity = Vector2.ZERO    # ถึงจุดเกิดเหตุ = ยืนขวาง
                 _show_frame(1, 0)
                 _face_toward(_react_pos)
+                # ตำรวจติดอาวุธ (wanted≥2) โจมตีผู้เล่นเมื่ออยู่ใกล้
+                if _armed and _hit_t <= 0.0:
+                    var pl3 := get_tree().get_first_node_in_group("player")
+                    if pl3 != null and global_position.distance_to((pl3 as Node2D).global_position) < 48.0:
+                        _hit_t = 0.9
+                        var hp := float(pl3.get("hp"))
+                        pl3.set("hp", maxf(hp - 9.0, 1.0))
+                        Vfx.spawn(get_tree().current_scene, (pl3 as Node2D).global_position + Vector2(0, -34), "text", {"text": "-9 HP"})
         _:                                  # suspicious / gossip = ยืนจ้อง
             velocity = Vector2.ZERO
             if _sprite.texture != _tex[1][0]:
@@ -238,6 +268,29 @@ func _face_toward(p: Vector2) -> void:
     if absf(p.x - global_position.x) > 4.0:
         _facing_right = p.x > global_position.x
         _sprite.flip_h = not _facing_right
+
+
+## ---------- system4: สลับชีตตำรวจติดอาวุธ (มีปืน) — โหลดใหม่ + ปรับสัดส่วนตามสูงชีต ----------
+func set_armed(a: bool) -> void:
+    if _armed == a:
+        return
+    var target := "npc_cop_armed" if a else "npc_cop"
+    if a and not ResourceLoader.exists("res://gen/base/%s_r1c0.png" % target):
+        return                                # ไม่มีชีตติดอาวุธ = อยู่มือเปล่าต่อ (ปลอดภัย)
+    _armed = a
+    _tex.clear()
+    for r in range(4):
+        var row := []
+        for c in range(2):
+            var p := "res://gen/base/%s_r%dc%d.png" % [target, r, c]
+            row.append(load(p) if ResourceLoader.exists(p) else null)
+        _tex.append(row)
+    var t0: Texture2D = _tex[1][0]
+    if t0 != null:
+        var k := 62.0 / t0.get_height()
+        _sprite.scale = Vector2(k, k)
+        _sprite.offset = Vector2(-t0.get_width() / 2.0, -t0.get_height())
+    _show_frame(1, 0)
 
 
 func _walk_frames(delta: float) -> void:

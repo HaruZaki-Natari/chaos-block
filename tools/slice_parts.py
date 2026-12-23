@@ -54,7 +54,8 @@ def _bg_mask(img: np.ndarray) -> np.ndarray:
     """mask ของพื้นหลังชมพู/ม่วง (model ไม่ได้ใช้สีตายตัว — บางใบไล่เฉด vignette)
     rule: R สูง, G ต่ำ, B กลาง-สูง, R > B (pink/magenta family)"""
     R, G, B = img[..., 0], img[..., 1], img[..., 2]
-    return (R > 150) & (G < 90) & (B > 95) & (R > B)
+    # R >= B-20: รองรับ magenta บริสุทธิ์ (255,0,255) ที่ R==B ด้วย
+    return (R > 150) & (G < 90) & (B > 95) & (R >= B - 20)
 
 
 def slice_sheet(src: str, prefix: str, cols: int, rows: int, names: list) -> int:

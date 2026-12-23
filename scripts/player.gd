@@ -14,6 +14,7 @@ var _last_view_side := true
 var _zone: Area2D = null
 
 func _ready() -> void:
+    add_to_group("player")                 # สัตว์/NPC ใช้หาผู้เล่น
     $Sprite2D.visible = false              # ปิด atlas เดิม — ใช้ rig แทน
     # ร่างกายสำหรับชนกำแพง/ผู้เล่นอื่น (เท้า = กล่องล่าง)
     var cs := CollisionShape2D.new()

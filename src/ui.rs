@@ -73,7 +73,10 @@ pub fn blueprint() {
     while y < screen_height() { draw_line(0.0, y, screen_width(), y, 1.0, hex(0x223a52)); y += step; }
 }
 
-macro_rules! png { ($p:literal) => {{ let t = Texture2D::from_file_with_format(include_bytes!(concat!("../assets/ui/", $p, ".png")), None); t.set_filter(FilterMode::Nearest); t }}; }
+macro_rules! png { ($p:literal) => {{
+    let b = crate::tex_bytes::take(concat!("ui/", $p, ".png"));
+    let t = Texture2D::from_file_with_format(&b, None);
+    t.set_filter(FilterMode::Nearest); t }}; }
 
 pub struct Icons {
     base: Texture2D, knob: Texture2D, melee: Texture2D, reload: Texture2D, throw: Texture2D, dodge: Texture2D, swap: Texture2D, sneak: Texture2D,

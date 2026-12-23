@@ -32,7 +32,7 @@ except Exception as e:  # noqa: BLE001
 st = ImageStat.Stat(im)
 std = sum(st.stddev) / 3.0
 mean = sum(st.mean) / 3.0
-print(f"render-smoke mean={mean:.1f} std={std:.1f} size={im.size}")
+print(f"::notice::smoke_img mean={mean:.1f} std={std:.1f} size={im.size}")
 if std < 6.0:
     # จอเปล่า/ครีมเปล่า = regression ที่ v1.0 เคยหลุด — ถ้ายังโหลดก็ retry
     print(f"screen nearly uniform (std={std:.1f}) — retrying or failing")

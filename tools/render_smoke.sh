@@ -19,8 +19,8 @@ AMOUT=$(adb shell am start -W -n "$COMP" 2>&1) || { echo "::error::smoke: am sta
 echo "::notice::smoke amstart=$(echo "$AMOUT" | tr '\n' '~' | head -c 300)"
 sleep 8
 mkdir -p smoke
-for i in 1 2 3 4; do
-  sleep 15
+for i in 1 2 3 4 5 6; do
+  sleep 20
   echo "::notice::smoke focus$i=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | tr '\n' ' ' | head -c 260)"
   echo "::notice::smoke resumed$i=$(adb shell dumpsys activity activities 2>/dev/null | grep -oE 'ResumedActivity[^\"]*' | head -1 | head -c 260)"
   rc=9

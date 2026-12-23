@@ -125,6 +125,13 @@ jobs:
           target: google_apis
           arch: x86_64
           script: bash tools/render_smoke.sh
+      - name: Upload smoke screenshot (debug)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshot
+          path: smoke/
+          if-no-files-found: ignore
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

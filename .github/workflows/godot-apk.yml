@@ -126,27 +126,23 @@ jobs:
           arch: x86_64
           script: |
             set -e
-            adb install -r build/chaos-block.apk
-            adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp
-            sleep 25
-            mkdir -p smoke
-            adb exec-out screencap -p > smoke/godot.png
             pip install --quiet pillow
-            python3 - <<'PYEOF'
-            from PIL import Image, ImageStat
-            import subprocess
-            out = subprocess.run(["adb", "shell", "dumpsys", "window"], capture_output=True, text=True).stdout
-            if "com.haruzaki.chaosblock" not in out:
-                raise SystemExit("::error::render-smoke FAIL: game not in foreground (crashed or not launched)")
-            im = Image.open("smoke/godot.png").convert("RGB")
-            st = ImageStat.Stat(im)
-            std = sum(st.stddev) / 3.0
-            mean = sum(st.mean) / 3.0
-            print(f"render-smoke mean={mean:.1f} std={std:.1f} size={im.size}")
-            if std < 6.0:
-                raise SystemExit(f"::error::render-smoke FAIL: screen nearly uniform (std={std:.1f}) - blank-screen regression!")
-            print("render-smoke PASS")
-            PYEOF
+            adb install -r build/chaos-block.apk || { echo "::error::render-smoke: adb install failed (ABI/signature?)"; exit 1; }
+            adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp || { echo "::error::render-smoke: am start failed"; exit 1; }
+            mkdir -p smoke
+            passed=0
+            for i in 1 2 3 4; do
+              sleep 12
+              adb exec-out screencap -p > smoke/godot.png || { echo "::error::render-smoke: screencap failed"; exit 1; }
+              rc=0
+              python3 tools/render_smoke_check.py smoke/godot.png || rc=$?
+              if [ "$rc" = "0" ]; then passed=1; break; fi
+              if [ "$rc" = "1" ]; then exit 1; fi
+            done
+            if [ "$passed" != "1" ]; then
+              echo "::error::render-smoke: screen still blank after 4 tries (v1.0-style regression)"
+              exit 1
+            fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

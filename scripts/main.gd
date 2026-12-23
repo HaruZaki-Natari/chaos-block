@@ -6,7 +6,7 @@ extends Node2D
 
 func _ready() -> void:
     print("Chaos Block (Godot) ready")
-    if "ANIM_TEST" in OS.get_cmdline_user_args():
+    if OS.get_environment("ANIM_TEST") == "1":
         _anim_test.call_deferred()
 
 func _process(_delta: float) -> void:

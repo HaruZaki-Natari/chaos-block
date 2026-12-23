@@ -31,7 +31,9 @@ jobs:
           echo "GODOT CHECK PASS"
       - name: Anim test (headless scene run)
         run: |
-          ./godot --headless --path . res://scenes/main.tscn +ANIM_TEST --quit-after 600 2>&1 | tee anim.log || true
+          ANIM_TEST=1 ./godot --headless --path . --quit-after 600 res://scenes/main.tscn 2>&1 | tee anim.log || true
+          echo "--- anim.log tail ---"
+          tail -n 40 anim.log
           if grep -E "SCRIPT ERROR|Parse Error|ANIM_TEST_FAIL" anim.log; then
             echo "ANIM TEST FAILED"
             exit 1

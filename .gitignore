@@ -3,3 +3,6 @@
 *.keystore
 /.ci-cache
 /.scratch
+
+# Godot
+/.godot/

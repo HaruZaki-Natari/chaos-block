@@ -12,7 +12,9 @@ echo "::notice::smoke stage=started"
 sleep 8
 mkdir -p smoke
 for i in 1 2 3 4; do
-  sleep 10
+  sleep 15
+  echo "::notice::smoke focus$i=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | tr '\n' ' ' | head -c 260)"
+  echo "::notice::smoke resumed$i=$(adb shell dumpsys activity activities 2>/dev/null | grep -oE 'ResumedActivity[^\"]*' | head -1 | head -c 260)"
   rc=9
   if timeout 15 adb exec-out screencap -p > smoke/godot.png; then
     echo "::notice::smoke stage=shot$i bytes=$(wc -c < smoke/godot.png)"
@@ -21,6 +23,9 @@ for i in 1 2 3 4; do
   else
     echo "::error::smoke: screencap failed or timeout"
     exit 1
+  fi
+  if [ "$rc" = "2" ] && [ "$i" = "4" ]; then
+    echo "::notice::smoke logcat=$(adb logcat -d -t 600 2>/dev/null | grep -E 'FATAL|Fatal signal|AndroidRuntime|godot' | tail -10 | tr '\n' '~' | head -c 600)"
   fi
   echo "::notice::smoke stage=check$i rc=$rc"
   if [ "$rc" = "0" ]; then echo "::notice::smoke stage=PASS"; exit 0; fi

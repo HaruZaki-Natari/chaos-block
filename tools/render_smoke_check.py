@@ -19,8 +19,9 @@ out = subprocess.run(
     ["adb", "shell", "dumpsys", "window"], capture_output=True, text=True
 ).stdout
 if "com.haruzaki.chaosblock" not in out:
-    print("::error::render-smoke: game not in foreground (crashed or not launched)")
-    sys.exit(1)
+    # retryable: game อาจยังโหลดช้าบน swiftshader — shell script จะเก็บ diagnostics ด้วย
+    print("game not in foreground (yet) — retrying")
+    sys.exit(2)
 
 try:
     im = Image.open(sys.argv[1]).convert("RGB")

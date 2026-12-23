@@ -124,36 +124,7 @@ jobs:
           api-level: 33
           target: google_apis
           arch: x86_64
-          script: |
-            set -e
-            echo "::notice::smoke stage=begin"
-            python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
-            adb install -r build/chaos-block.apk || { echo "::error::smoke: install failed"; exit 1; }
-            echo "::notice::smoke stage=installed"
-            adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp || { echo "::error::smoke: am start failed"; exit 1; }
-            echo "::notice::smoke stage=started"
-            sleep 6
-            echo "::notice::smoke stage=crashcount=$(adb logcat -d -t 300 2>/dev/null | grep -cE 'FATAL EXCEPTION|signal 11|Fatal signal' || true)"
-            mkdir -p smoke
-            for i in 1 2 3 4; do
-              sleep 10
-              echo "::notice::smoke stage=boot=$(adb shell getprop sys.boot_completed 2>&1 | tr -d '\r' | head -c 12)"
-              rc=9
-              if timeout 15 adb exec-out screencap -p > smoke/godot.png; then
-                echo "::notice::smoke stage=shot$i bytes=$(wc -c < smoke/godot.png)"
-                rc=0
-                python3 tools/render_smoke_check.py smoke/godot.png || rc=$?
-              else
-                echo "::error::smoke: screencap failed or timeout"
-                exit 1
-              fi
-              echo "::notice::smoke stage=check$i rc=$rc"
-              if [ "$rc" = "0" ]; then echo "::notice::smoke stage=PASS"; exit 0; fi
-              if [ "$rc" = "1" ]; then echo "::error::smoke: fatal check failed"; exit 1; fi
-            done
-            echo "::error::smoke: screen still blank after 4 tries (v1.0-style regression)"
-            exit 1
-
+          script: bash tools/render_smoke.sh
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

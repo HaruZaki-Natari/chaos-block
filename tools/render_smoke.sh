@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# render_smoke.sh — emulator render check (v1.0.1+)
+# NOTE: android-emulator-runner parseScript() ตัด script เป็น "บรรทัดละ sh -c"
+#       จึงต้องเรียกเป็นบรรทัดเดียวจาก workflow: script: bash tools/render_smoke.sh
+set -e
+echo "::notice::smoke stage=begin"
+python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
+adb install -r build/chaos-block.apk || { echo "::error::smoke: install failed"; exit 1; }
+echo "::notice::smoke stage=installed"
+adb shell am start -n com.haruzaki.chaosblock/org.godotengine.game.GodotApp || { echo "::error::smoke: am start failed"; exit 1; }
+echo "::notice::smoke stage=started"
+sleep 8
+mkdir -p smoke
+for i in 1 2 3 4; do
+  sleep 10
+  rc=9
+  if timeout 15 adb exec-out screencap -p > smoke/godot.png; then
+    echo "::notice::smoke stage=shot$i bytes=$(wc -c < smoke/godot.png)"
+    rc=0
+    python3 tools/render_smoke_check.py smoke/godot.png || rc=$?
+  else
+    echo "::error::smoke: screencap failed or timeout"
+    exit 1
+  fi
+  echo "::notice::smoke stage=check$i rc=$rc"
+  if [ "$rc" = "0" ]; then echo "::notice::smoke stage=PASS"; exit 0; fi
+  if [ "$rc" = "1" ]; then echo "::error::smoke: fatal check failed"; exit 1; fi
+done
+echo "::error::smoke: screen still blank after 4 tries (v1.0-style regression)"
+exit 1

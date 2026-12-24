@@ -16,7 +16,7 @@ func _ready() -> void:
     _build_shop()
     _build_post()
     _build_minimap()
-    _build_touch()
+    _build_classic_ui()
     for p in get_tree().get_nodes_in_group("usable"):
         (p as UsableProp).activated.connect(_on_prop)
     if OS.get_environment("ANIM_TEST") == "1":
@@ -35,7 +35,7 @@ func _process(_delta: float) -> void:
         if wl > 0:
             stars = "  WANTED " + ["", "★", "★★", "★★★"][clampi(wl, 0, 3)]
         extra = "  HP %d  $%d%s%s" % [int(player.get("hp")), int(player.get("money")), prompt, stars]
-    hint.text = "Chaos Block v1.0.2 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
+    hint.text = "Chaos Block v1.0.3 - arrows move - SPACE use/talk/attack - M map%s  | %d FPS" % [extra, Engine.get_frames_per_second()]
 
 
 ## ---------- มินิแมพ (P2): มุมขวาบน, คลิก/กด M ขยาย ----------
@@ -61,12 +61,18 @@ func _build_post() -> void:
 
 
 ## ---------- ข้อความแจ้งเตือน ----------
-func _build_touch() -> void:
-    # v1.0.2: ปุ่มสัมผัส (จอย + ACT + MAP) — เฉพาะอุป touchscreen, CI headless ไม่สร้าง
-    if DisplayServer.is_touchscreen_available():
-        var t := TouchUI.new()
-        t.name = "TouchUI"
-        add_child(t)
+func _build_classic_ui() -> void:
+    # v1.0.3: HUD + ปุ่มสไตล์ต้นฉบับ (พอร์ตจาก src/ui.rs ยุค v0.7) — แสดงทุกอุป (เมาส์=เดสก์ท็อป)
+    var ui := ClassicUI.new()
+    ui.name = "ClassicUI"
+    $UI.add_child(ui)
+    # ย้าย hint ใต้แถบ info (HUD คลาสสิกครองพื้นที่บนซ้ายแบบต้นฉบับ) — เนื้อหาไม่เปลี่ยน (gate13 ★)
+    hint.offset_left = 20.0
+    hint.offset_top = 170.0
+    hint.offset_right = 960.0
+    hint.offset_bottom = 198.0
+    hint.add_theme_font_size_override("font_size", 16)
+    hint.add_theme_color_override("font_color", Color(0.78, 0.88, 0.96, 0.92))
 
 
 func _build_notice() -> void:
@@ -129,6 +135,7 @@ func _build_shop() -> void:
     _shop_layer = CanvasLayer.new()
     _shop_layer.layer = 2                # เหนือ post FX — ร้านค้าไม่โดนม่านขาว
     _shop_layer.visible = false
+    _shop_layer.add_to_group("modal")   # ClassicUI หยุดรับ input ตอนร้านเปิด
     add_child(_shop_layer)
     var panel := PanelContainer.new()
     panel.position = Vector2(440, 200)

@@ -87,6 +87,22 @@ func _physics_process(delta: float) -> void:
                     break
 
 
+func force_attack() -> void:
+    """ปุ่ม ATTACK ใน HUD คลาสสิก — ต่อย/ฟันเสมอ ไม่สน context (เหมือนปุ่ม melee ต้นฉบับ)"""
+    if rig == null:
+        return
+    rig.start_attack()
+    Vfx.spawn(get_tree().current_scene, global_position + Vector2(0, -4),
+        "arc", {"dir": 0.0 if facing_dir() >= 0.0 else PI})
+    get_tree().call_group("npc", "on_attack", global_position)
+    get_tree().call_group("animal", "startle", global_position)
+    for n in get_tree().get_nodes_in_group("npc"):
+        var nn := n as Npc
+        if nn != null and nn.pose == "" and nn.global_position.distance_to(global_position) < 470.0:
+            add_wanted(1)
+            break
+
+
 func add_wanted(n: int = 1) -> void:
     """เพิ่มดาวต้องการ (cap 3) + ต่อเวลา decay"""
     wanted = clampi(wanted + n, 0, 3)

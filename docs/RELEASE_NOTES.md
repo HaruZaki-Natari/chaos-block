@@ -1,3 +1,9 @@
+# v1.0.3
+
+**Classic UI restored (ported from the original v0.7 `src/ui.rs`):** HP/STAMINA status bars, five-point wanted stars, the `$ info` line with tap-to-toggle FPS, the touch-anywhere-left dynamic joystick, and context ATTACK/ACT/EXIT buttons — all at the original positions, sizes and colors (scale = min(w,h)/720). The long key-hint line moved below the info bar; gates untouched.
+
+## History
+
 # v1.0.2
 
 **Mobile playability + world rendering fixes:** rebuilt the touch controls (virtual joystick + ACT + MAP buttons using the original `assets/ui` icons — they were missing from the build entirely), fixed the district-zone overlay shader which was fully opaque (cream/green blocks covering the ground), chroma-keyed leftover magenta backgrounds off slum props/trees/building pieces, restored all traffic & parked cars (paths pointed at a folder that didn't exist), and rotated the horizontal-road asphalt tile so lane lines run along the road. Bump: v1.0.2.
